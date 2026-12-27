@@ -16,7 +16,7 @@ same program, and later chapters pick up earlier ones.
 
 | | Chapter | What it covers | What it builds |
 | --- | --- | --- | --- |
-| 1 | [First steps](01-first-steps.md) | the prompt, a program in a file, the live image in five minutes | a gradient, then a sunset |
+| 1 | [First steps](01-first-steps.md) | the prompt, a program in a file, the live image in five minutes | a gradient, then a sunset, in a file and in a window |
 | 2 | [Values and control flow](02-values.md) | numbers, text, tuples, `none`, `let` and `var`, `if`, `match`, loops | a number walk; a chessboard, rings, a weave |
 | 3 | [Functions and closures](03-functions.md) | defaults, named arguments, functions as values, closures, pipelines | a function plotter |
 | 4 | [Arrays, strings and maps](04-collections.md) | the three collections, `map`, `filter`, `fold`, files | a word count and its bar chart, with a font in a map |

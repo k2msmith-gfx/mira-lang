@@ -206,8 +206,9 @@ package(
 
 A need with a `/` in it is the directory of a package of yours, from the
 directory of this file. A need without one is a package that comes with
-Rhom. `rhom packages` lists those: `gltf`, `gpu`, `math`, `sdl` and
-`wgpu`, which chapters 13 and 14 use.
+Rhom. `rhom packages` lists those: `gltf`, `gpu`, `math`, `screen`,
+`sdl` and `wgpu`. Chapter 1 used `screen`, and chapters 13 and 14 use the
+others.
 
 ![The package poster needs the package sketch; its two modules import sketch's three](figures/10-packages.svg)
 

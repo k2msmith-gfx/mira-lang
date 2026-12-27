@@ -313,6 +313,149 @@ you like what you have, put it in the file. In chapter 11 you do the same
 from rayed, the editor, where sending a function to the running program is
 one keystroke.
 
+## A picture in a window
+
+Saving a file and opening it is a slow way to look at a picture. The
+package `screen`, which comes with Rhom, puts an image in a window.
+`sunset2.rhom` is the sunset with a sun that goes down:
+
+```
+import screen
+```
+
+```
+/// Where the sun is after some seconds: it sets in ten, and starts again.
+fn height(seconds) {
+    0.3 + 0.07 * (seconds % 10)
+}
+
+fn paint(img, at) {
+    let h = float(img.height)
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let u = (x - img.width / 2) / h + 0.5
+            img[x, y] = colour(u, y / h, at)
+        }
+    }
+}
+
+fn main() {
+    let img = image(480, 240)
+    while screen.show(img, title: "Sunset") {
+        paint(img, height(screen.time()))
+    }
+}
+```
+
+```
+$ rhom examples/book/01-first-steps/sunset2.rhom
+```
+
+`sun` and `colour` now take the sun's height, `at`, and the two loops have
+moved into `paint`. The rest is three names from `screen`:
+
+- **`import screen`** makes the package's functions available, each
+  written with `screen.` before it. Chapter 10 is about `import`.
+- **`screen.show(img)`** opens the window the first time it is called, and
+  from then on copies the image to it. It is `true` while the window is
+  open and `false` once you have closed it, with Esc or its close button.
+  So `while screen.show(img) { ... }` is a loop that ends when you have
+  seen enough.
+- **`screen.time()`** is the seconds since the window opened.
+
+The sun moves about twenty times a second, which is as fast as this
+program paints 115,200 pixels. Chapter 8 makes such a loop fifty times
+faster.
+
+A program that makes one picture, and has no loop to keep it going, shows
+it and then waits:
+
+```
+screen.show(img)
+screen.wait()       // until the window is closed
+```
+
+A program that takes minutes over a picture can call `screen.show(img)`
+after every row and be watched while it works.
+
+### The window and the prompt
+
+At the prompt the window stays open while you type, so the picture and
+the code that makes it are side by side:
+
+```
+main> ,load sunset2.rhom
+sky
+sun
+colour
+height
+paint
+main
+main> let img = image(480, 240)
+main> paint(img, 0.5)
+main> screen.show(img)
+true
+main> fn sky(v) { mix(night, vec3(0.9, 0.3, 0.5), v) }
+sky
+main> paint(img, 0.5)
+main> screen.show(img)
+true
+```
+
+After the first `show` the window has the orange sky. After the second it
+has the pink one, in the same window.
+
+`screen` also knows the keys and the mouse: `screen.key(screen.KEY_SPACE)`
+is whether a key is held down, `screen.pressed(screen.KEY_SPACE)` whether
+it went down just now, and `screen.mouse()` is the pixel of the image
+under the mouse, as a `vec2`. `,doc screen.mouse` at the prompt says more,
+and `lib/screen/screen.rhom` is short enough to read.
+
+## A picture from a file
+
+`load_image(path)` is the other direction from `save`: it reads a PNG or a
+JPEG file and gives an image. `night.rhom` loads `evening.jpg`, which lies
+beside it, and changes every pixel:
+
+```
+/// A colour as it looks by moonlight.
+fn moonlit(c) {
+    let grey = (c.r + c.g + c.b) / 3
+    mix(vec3(grey), c, 0.3) * vec3(0.35, 0.45, 0.8)
+}
+
+fn main() {
+    let img = load_image("evening.jpg")
+    for y in 0..img.height {
+        for x in 0..img.width {
+            img[x, y] = moonlit(img[x, y].rgb)
+        }
+    }
+    img.save("night.png")
+    print("wrote night.png, {img.width} by {img.height}")
+}
+```
+
+```
+$ cd examples/book/01-first-steps
+$ rhom night.rhom
+wrote night.png, 480 by 240
+```
+
+![The sunset by night: a dark blue sky and a pale blue sun](images/01-night.png)
+
+- `img[x, y]` reads a pixel as it sets one. What it gives is a `vec4`: red,
+  green, blue and alpha, which is how solid the pixel is. `.rgb` takes the
+  first three as a `vec3`, and `c.r` is one of them. Chapter 5 has more
+  on these names.
+- `vec3(grey)` is a vector whose three parts are all `grey`, and one
+  vector times another multiplies part by part.
+- The file's name is looked for in the directory `rhom` was started in,
+  hence the `cd`. A file that is not there is an error that says so.
+
+`load_image` also reads Radiance `.hdr` files, whose colours are amounts
+of light and may be far above 1.
+
 ## Try it
 
 1. Make the gradient go from black at the top to white at the bottom.
@@ -323,5 +466,9 @@ one keystroke.
 4. Add a second, smaller sun, or a moon. `max(a, b)` of two coverages is
    the coverage of both.
 5. At the prompt, try `,apropos step` and `,doc smoothstep`.
+6. In `sunset2.rhom`, make the sky darker as the sun goes down: `sky`
+   needs the sun's height too.
+7. Show `night.png` in a window instead of saving it, at twice its size:
+   `screen.show(img, scale: 2)`.
 
 Next: [Values and control flow](02-values.md).

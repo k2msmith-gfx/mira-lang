@@ -266,6 +266,8 @@ The types are `vec2`, `vec3`, `vec4`, `mat2`, `mat3`, `mat4` and `quat`, of
 | `img[x, y] = vec3(r, g, b)` | set a pixel; colours go from 0 to 1 |
 | `img[32, 16]`, `img.width`, `img.height` | a `vec4`, `64`, `32` |
 | `img.save("glance.png")` | write a PNG |
+| `load_image("photo.jpg")` | an image from a .png, .jpg or .hdr file |
+| `import screen`, then `screen.show(img)` | the image in a window; `false` once the window is closed |
 | `seed(42)` | the same numbers on every run |
 | `random()`, `random(1, 6)`, `random(0.0, 10.0)` | a float from 0 up to 1; a whole number from 1 to 6; a float |
 | `write_file(path, text)`, `append_file(path, text)` | write or add to a file |
@@ -327,7 +329,7 @@ fn helper() { "private to this file" }
 
 A package is a directory with a `package.rhom`; `rhom new NAME` makes one,
 and `rhom packages` lists those that come with Rhom: `gpu`, `math`, `gltf`,
-`sdl` and `wgpu`.
+`screen`, `sdl` and `wgpu`.
 
 ## Macros
 

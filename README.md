@@ -36,7 +36,9 @@ still callable from untyped code.
   another type than the map's keys), `m[key] = value`, `m.len`,
   `m.has(k)`, `m.get(k, default)`, `m.keys`, `m.values`, `remove(m, k)`, and
   `for (key, value) in m`, in the order the keys went in.
-- `image(w, h)`, `img[x, y] = colour`, `img.save("out.png")`.
+- `image(w, h)`, `img[x, y] = colour`, `img.save("out.png")`, and
+  `load_image("photo.jpg")` for a .png, .jpg or Radiance .hdr file. With
+  `import screen`, `screen.show(img)` puts an image in a window.
 - `random()` is a float from 0 up to 1, `random(1, 6)` a whole number from 1
   to 6, and `seed(42)` makes them come out the same on every run. Ints have
   the bit operators `&`, `|`, `^`, `<<`, `>>` and `>>>`, and can be written
@@ -222,6 +224,7 @@ package(
   them, and they are in [lib/](lib):
   - `gpu`: drawing with the graphics card in a few calls (below)
   - `math`: matrices and quaternions for 3D, with glam's names and rules
+  - `screen`: an image in a window, in one call (below)
   - `sdl`: SDL3, with C's names
   - `wgpu`: all of WebGPU, with C's names
 
@@ -278,6 +281,14 @@ fn main() {
   results. Rhom's built-in `translate`, `rotate`, `scale`, `look_at`,
   `perspective` and `ortho` follow the same rules.
 
+- `screen` shows an image in a window, with no graphics card:
+  `while screen.show(img) { paint(img, screen.time()) }` opens the window at
+  the first call and is false once it is closed, and `screen.wait()` keeps
+  a finished picture up. A program that is long over a picture calls `show`
+  after every row. At the prompt the window stays open between calls.
+  `screen.key`, `screen.pressed`, `screen.button` and `screen.mouse`, the
+  pixel of the image under the mouse, are the input.
+
 - `gltf` reads glTF 2.0 models, .gltf and .glb: `gltf.load(file)` gives
   their parts, with the scene's transforms applied, positions, normals,
   texture coordinates, indices, material and textures. `gpu.model(parts)`
@@ -302,7 +313,7 @@ it draws.
 Not yet: slices, protection against two threads
 changing the same array (use a `mutex`), C
 functions such as `printf` that take any number of arguments, a `rhom bind`
-command that writes bindings from header files, reading image files, the standard library modules, `,restart`, a break prompt for editor
+command that writes bindings from header files, the standard library modules, `,restart`, a break prompt for editor
 sessions, and line editing and history at the prompt.
 
 ```

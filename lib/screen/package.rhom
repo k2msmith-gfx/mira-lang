@@ -1,0 +1,5 @@
+// An image in a window, in one call, over the package `sdl`.
+package(
+    name: "screen",
+    version: "0.1.0",
+    needs: ["sdl"])

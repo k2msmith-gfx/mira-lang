@@ -3134,7 +3134,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         files.write("orbit/orbit.rhom", "import sdl\n");
         let d = image.load_program(&files.0.join("orbit")).expect_err("sdl is not among the needs");
         assert_eq!((d.msg.as_str(), d.hint.as_deref()), ("there is no module `sdl`", Some("`sdl` is a package that comes with Rhom: add \"sdl\" to `needs` in package.rhom")));
-        assert_eq!(package::bundled_names(), ["gltf", "gpu", "math", "sdl", "wgpu"]);
+        assert_eq!(package::bundled_names(), ["gltf", "gpu", "math", "screen", "sdl", "wgpu"]);
     }
 
     /// The numbers in a printed value, without the digits of `vec3` and the like.

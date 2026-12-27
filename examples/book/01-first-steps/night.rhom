@@ -1,0 +1,19 @@
+// A picture from a file: `load_image` reads evening.jpg, and every pixel
+// is made darker and bluer.
+
+/// A colour as it looks by moonlight.
+fn moonlit(c) {
+    let grey = (c.r + c.g + c.b) / 3
+    mix(vec3(grey), c, 0.3) * vec3(0.35, 0.45, 0.8)
+}
+
+fn main() {
+    let img = load_image("evening.jpg")
+    for y in 0..img.height {
+        for x in 0..img.width {
+            img[x, y] = moonlit(img[x, y].rgb)
+        }
+    }
+    img.save("night.png")
+    print("wrote night.png, {img.width} by {img.height}")
+}
