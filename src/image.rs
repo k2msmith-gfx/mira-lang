@@ -381,7 +381,7 @@ impl Image {
             names.push((crate::rtabi::SAFEPOINT_FLAG, &runtime::SAFEPOINT as *const _ as usize));
             names.push((crate::rtabi::OBJECTS, capture.table_address()));
             // A trampoline that the build writes calls this one by name.
-            names.push(("rhom_callback_run", ffi::rhom_callback_run as *const () as usize));
+            names.push(("mira_callback_run", ffi::mira_callback_run as *const () as usize));
             jit.define(&names)?;
         }
         Ok(Image {
@@ -536,7 +536,7 @@ impl Image {
         Some(Description { kind: v.type_name(), value: v.repr(), signature, doc })
     }
 
-    /// A packed position as text: `scene.rhom:3:8`.
+    /// A packed position as text: `scene.mira:3:8`.
     pub fn place(&self, at: u64) -> String {
         let (source, pos) = runtime::unpack(at);
         let state = self.state();
@@ -684,7 +684,7 @@ impl Image {
 
     /// The module a file's text is compiled in when an editor sends it: the
     /// loaded module whose file it is, else its path below the program's
-    /// directory, dotted (`scene/geometry.rhom` is `scene.geometry`), else
+    /// directory, dotted (`scene/geometry.mira` is `scene.geometry`), else
     /// the file's name.
     pub fn module_for(&self, path: &Path) -> String {
         let abs = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
@@ -727,7 +727,7 @@ impl Image {
         Ok(last)
     }
 
-    /// The running functions as lines, innermost first: `[0] area  at scene.rhom:3:8`.
+    /// The running functions as lines, innermost first: `[0] area  at scene.mira:3:8`.
     pub fn backtrace(&self, trace: &[(String, u64)]) -> Vec<String> {
         let width = trace.iter().map(|(name, _)| name.len()).max().unwrap_or(0);
         trace.iter().enumerate().map(|(i, (name, at))| format!("[{i}] {name:width$}  at {}", self.place(*at))).collect()
@@ -1395,8 +1395,8 @@ impl Image {
                 return Err(Diagnostic::new(format!("parameter `{}` cannot be void", p.name), p.pos).hint("for a pointer to anything write `ptr<void>`; a function with no parameters is `f()`"));
             }
             // A struct keeps its type, so a wrong argument is reported like any other.
-            let rhom = if matches!(ty, CType::Struct(_)) { p.ty.clone() } else { ty.rhom().map(|name| Type::Name(name.to_string(), Vec::new())) };
-            params.push(Param { name: p.name.clone(), pos: p.pos, mutable: false, ty: rhom, default: None, doc: None });
+            let mira = if matches!(ty, CType::Struct(_)) { p.ty.clone() } else { ty.mira().map(|name| Type::Name(name.to_string(), Vec::new())) };
+            params.push(Param { name: p.name.clone(), pos: p.pos, mutable: false, ty: mira, default: None, doc: None });
             c_params.push((p.name.clone(), ty));
         }
         let ret = decl.ret.as_ref().map_or(Ok(CType::Void), |ty| c_type(ty, pos))?;
@@ -1404,8 +1404,8 @@ impl Image {
             return Err(Diagnostic::new("a C function that returns a function cannot be called yet", pos).hint("declare the result as `ptr<void>` to pass it on to other C functions"));
         }
         let body = Expr { kind: ExprKind::CCall(Box::new(CCall { name: decl.name.clone(), address: address as u64, params: c_params, ret: ret.clone() })), pos };
-        let rhom = if matches!(ret, CType::Struct(_)) { decl.ret.clone() } else { ret.rhom().map(|name| Type::Name(name.to_string(), Vec::new())) };
-        let def = FnDef { name: Some(decl.name.clone()), doc: decl.doc.clone(), params, ret: rhom, body };
+        let mira = if matches!(ret, CType::Struct(_)) { decl.ret.clone() } else { ret.mira().map(|name| Type::Name(name.to_string(), Vec::new())) };
+        let def = FnDef { name: Some(decl.name.clone()), doc: decl.doc.clone(), params, ret: mira, body };
         Ok(Expr { kind: ExprKind::Fn(Box::new(def)), pos })
     }
 
@@ -1448,7 +1448,7 @@ impl Image {
             ExprKind::Lib { name, path } => {
                 let (handle, found) = ffi::open_found(path).map_err(|tried| {
                     at(Diagnostic::new(format!("the library \"{path}\" was not found"), form.pos)
-                        .hint(format!("{tried}; give a full path, or add the library's directory to RHOM_LIBRARY_PATH")))
+                        .hint(format!("{tried}; give a full path, or add the library's directory to MIRA_LIBRARY_PATH")))
                 })?;
                 if let Some(capture) = self.capture {
                     capture.opened(handle, path, &found);
@@ -1590,7 +1590,7 @@ impl Image {
     /// The module an editor's send from the file `path` goes to. A file not
     /// loaded yet is set up as `load_program` sets one up, without loading
     /// it -- its package, and its directory as the place modules are looked
-    /// for -- so the imports at its top find what `rhom run` would.
+    /// for -- so the imports at its top find what `mira run` would.
     pub fn adopt_file(&self, path: &Path) -> String {
         let loaded = self.module_for(path);
         if !path.is_file() || self.state().globals.modules.get(&loaded).is_some_and(|m| m.file.is_some()) {
@@ -1654,7 +1654,7 @@ impl Image {
                 let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
                 if !dir.join(package::FILE).is_file() {
                     let d = Diagnostic::new(format!("the directory {} has no file {}", dir.display(), package::FILE), Pos::default());
-                    return Err(d.hint("give the file of a program, as in `rhom run scene.rhom`, or make a package here with `rhom new`"));
+                    return Err(d.hint("give the file of a program, as in `mira run scene.mira`, or make a package here with `mira new`"));
                 }
                 let name = self.open_package(&dir)?;
                 let main = self.state().packages[&name].main.clone();
@@ -1694,11 +1694,11 @@ impl Image {
         let manifest = package::read(&text).map_err(at)?;
         let (main, main_pos) = match &manifest.main {
             Some((main, pos)) => (dir.join(main), *pos),
-            None => (dir.join(format!("{}.rhom", manifest.name)), Pos { line: 1, col: 1 }),
+            None => (dir.join(format!("{}.mira", manifest.name)), Pos { line: 1, col: 1 }),
         };
         if !main.is_file() {
             let d = Diagnostic::new(format!("the package `{}` has no file {}", manifest.name, main.display()), main_pos);
-            return Err(at(d.hint("`main` names the file that `import` loads, from the directory of the package file; without it the file is the package's name with `.rhom`")));
+            return Err(at(d.hint("`main` names the file that `import` loads, from the directory of the package file; without it the file is the package's name with `.mira`")));
         }
         {
             let mut state = self.state();
@@ -1723,9 +1723,9 @@ impl Image {
                     let names = package::bundled_names();
                     let hint = match nearest(need, names.iter().map(String::as_str)) {
                         Some(near) => format!("did you mean \"{near}\"?"),
-                        None => format!("the packages that come with Rhom are: {}; for one of your own give its directory, as in \"../{need}\"", names.join(", ")),
+                        None => format!("the packages that come with Mira are: {}; for one of your own give its directory, as in \"../{need}\"", names.join(", ")),
                     };
-                    at(Diagnostic::new(format!("no package called `{need}` comes with Rhom"), *pos).hint(hint))
+                    at(Diagnostic::new(format!("no package called `{need}` comes with Mira"), *pos).hint(hint))
                 })?
             };
             // An error in a needed package is reported where it is, in its own file.
@@ -1738,10 +1738,10 @@ impl Image {
     /// The module that `import wanted` means in the module `importer`: its
     /// name in the image, its file, and the package it belongs to. A package
     /// that the importer's package needs comes first, then a file beside the
-    /// importer, then the directories of RHOM_PATH.
+    /// importer, then the directories of MIRA_PATH.
     fn find_module(&self, importer: &str, wanted: &str) -> Result<Option<(String, PathBuf, Option<String>)>, Diagnostic> {
         let (first, rest) = wanted.split_once('.').map_or((wanted, None), |(first, rest)| (first, Some(rest)));
-        let file_of = |rest: &str| format!("{}.rhom", rest.replace('.', "/"));
+        let file_of = |rest: &str| format!("{}.mira", rest.replace('.', "/"));
         let (owner, project, root) = {
             let state = self.state();
             (state.owners.get(importer).cloned(), state.project.clone(), state.root.clone())
@@ -1752,7 +1752,7 @@ impl Image {
             let state = self.state();
             match home.as_ref().and_then(|name| state.packages.get(name)) {
                 Some(package) => (package.needs.iter().any(|n| n == first) || (owner.is_some() && package.name == first)).then(|| first.to_string()),
-                // A program without a package file may use any package that comes with Rhom.
+                // A program without a package file may use any package that comes with Mira.
                 None => None,
             }
         };
@@ -1777,7 +1777,7 @@ impl Image {
             }
         }
         let path = file_of(wanted);
-        let shared = std::env::var("RHOM_PATH").unwrap_or_default();
+        let shared = std::env::var("MIRA_PATH").unwrap_or_default();
         let found = shared.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join(&path)).find(|f| f.is_file());
         Ok(Some(root.join(&path)).filter(|f| owner.is_none() && f.is_file()).or(found).map(|file| (wanted.to_string(), file, None)))
     }
@@ -1908,7 +1908,7 @@ impl Image {
         let at = |d: Diagnostic, pos: Pos| Diagnostic { source, pos, ..d };
         let wanted = module;
         if wanted == "std" || wanted.starts_with("std.") {
-            return Err(at(Diagnostic::new(format!("the standard library module `{wanted}` is not part of Rhom yet"), pos), pos));
+            return Err(at(Diagnostic::new(format!("the standard library module `{wanted}` is not part of Mira yet"), pos), pos));
         }
         let found = self.find_module(importer, wanted).map_err(|d| if d.source == 0 { at(d, pos) } else { d })?;
         let module = found.as_ref().map_or(wanted, |(name, _, _)| name.as_str());
@@ -1925,8 +1925,8 @@ impl Image {
                 let hint = match nearest(wanted, modules.iter().map(String::as_str)) {
                     Some(near) => format!("did you mean `{near}`?"),
                     // With a package file, what a program uses is what the file says it needs.
-                    None if state.project.is_some() && package::bundled(first).is_some() => format!("`{first}` is a package that comes with Rhom: add \"{first}\" to `needs` in {}", package::FILE),
-                    None => format!("a module is a file: `{wanted}` would be the file {}.rhom, next to the program or in a package that it needs", wanted.replace('.', "/")),
+                    None if state.project.is_some() && package::bundled(first).is_some() => format!("`{first}` is a package that comes with Mira: add \"{first}\" to `needs` in {}", package::FILE),
+                    None => format!("a module is a file: `{wanted}` would be the file {}.mira, next to the program or in a package that it needs", wanted.replace('.', "/")),
                 };
                 return Err(at(d.hint(hint), pos));
             };
@@ -2004,14 +2004,14 @@ pub(crate) mod tests {
 
     /// The whole report for the error that `src` causes, in this image.
     fn report_in(image: &Image, src: &str) -> String {
-        let d = image.eval(src, "test.rhom").expect_err("the source should fail");
+        let d = image.eval(src, "test.mira").expect_err("the source should fail");
         image.render(&d)
     }
 
     /// The whole report for the error that `src` causes, in a fresh image.
     fn report(src: &str) -> String {
         let (_turn, image) = image();
-        let d = image.eval(src, "test.rhom").expect_err("the source should fail");
+        let d = image.eval(src, "test.mira").expect_err("the source should fail");
         image.render(&d)
     }
 
@@ -2124,7 +2124,7 @@ pub(crate) mod tests {
         assert_eq!(run(src), "(\"ann\", \"tib\", Person(\"bo\", Pet(\"tib\", none)))");
         assert_eq!(run("struct A { b: B }\nstruct B { a: A?, n: int }\nfn f(x: A) -> int { x.b.n }\nf(A(B(none, 4)))"), "4");
         // A struct still must be declared somewhere in the text.
-        assert!(report("struct A { b: Nope? }").contains("error: `Nope` is not a type that Rhom has"));
+        assert!(report("struct A { b: Nope? }").contains("error: `Nope` is not a type that Mira has"));
     }
 
     #[test]
@@ -2175,7 +2175,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(run("fn f(t) {\n let u = t\n -u\n}\nf(2)"), "-2");
         // `|>` binds more tightly than a comparison.
         assert_eq!(run("let f = fn(x) { x * 2 }\n([1, 2] |> map(f) |> fold(0, fn(a, b) { a + b }) == 6, 1 + 2 |> str, true && [1] |> reverse == [1])"), "(true, \"3\", true)");
-        assert!(report("let a = 10\nlet b = a\n  - 2\nb").contains("error: this line starts with `-`, so it is a value of its own, and nothing uses it\n  at test.rhom:3:3"));
+        assert!(report("let a = 10\nlet b = a\n  - 2\nb").contains("error: this line starts with `-`, so it is a value of its own, and nothing uses it\n  at test.mira:3:3"));
     }
 
     #[test]
@@ -2206,8 +2206,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         // A struct is taken apart by a pattern too.
         assert_eq!(run("struct P { x: int, y: int }\nlet P(a, b) = P(1, 2)\nmatch P(3, 4) { P(x) => x }"), "3");
         assert!(report(&format!("{shape}fn area(s: Shape) -> float {{\n    match s {{\n        Circle(r) => r\n    }}\n}}"))
-            .contains("error: this `match` does not handle every kind of `Shape`: `Rect` and `Empty` are missing\n  at test.rhom:7:5\n  7 |     match s {\n    |     ^\n  hint: add an arm for each, as in `Rect(w, h) => ...`, or end with `_ => ...` for the rest"));
-        assert!(report(&format!("{shape}Shape(1)")).contains("error: `Shape` is an enum, so a value of it is one of its kinds\n  at test.rhom:6:1\n  6 | Shape(1)\n    | ^\n  hint: make one of them: `Circle(...)`, `Rect(...)` or `Empty`"));
+            .contains("error: this `match` does not handle every kind of `Shape`: `Rect` and `Empty` are missing\n  at test.mira:7:5\n  7 |     match s {\n    |     ^\n  hint: add an arm for each, as in `Rect(w, h) => ...`, or end with `_ => ...` for the rest"));
+        assert!(report(&format!("{shape}Shape(1)")).contains("error: `Shape` is an enum, so a value of it is one of its kinds\n  at test.mira:6:1\n  6 | Shape(1)\n    | ^\n  hint: make one of them: `Circle(...)`, `Rect(...)` or `Empty`"));
         assert!(report(&format!("{shape}fn f(s: Shape) {{ s }}\nf(3)")).contains("error: argument 1 of `f` must be a Shape, but this is an int"));
         assert!(report(&format!("{shape}match Circle(1.0) {{ Circle(r, q) => r }}")).contains("error: `Circle` has 1 field, but this pattern has 2 parts"));
         assert!(report("enum Colour { }").contains("error: `enum Colour` has no kinds"));
@@ -2231,7 +2231,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(result(&image, "fn side(s: Shape) -> float {\n    match s {\n        Square(x) => x\n        Empty => 0.0\n    }\n}\nside(Square(3))"), "3.0");
         // `area` sent again for the new `Shape` takes the place of the old one, so an old value is not quietly given to the old code.
         assert_eq!(result(&image, "fn area(s: Shape) -> float {\n    match s {\n        Square(x) => x * x\n        Empty => 0.0\n    }\n}\narea(Square(3))"), "9.0");
-        let d = image.eval("area(a)", "test.rhom").unwrap_err();
+        let d = image.eval("area(a)", "test.mira").unwrap_err();
         assert_eq!((d.msg.as_str(), d.hint.as_deref()), ("argument 1 of `area` must be a Shape, but this is a Circle as it was defined earlier", Some("`Circle` was defined again after this value was made; make the value again")));
     }
 
@@ -2247,10 +2247,10 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(run("try {\n    try error(\"inner\") catch e { error(\"outer after \" ++ e.message) }\n} catch e { e.message }"), "\"outer after inner\"");
         assert_eq!(run("fn f(xs) {\n    for x in xs {\n        let v = try 12 / x catch { continue }\n        if x > 2 { return v }\n    }\n    -1\n}\nf([0, 1, 0, 4])"), "3");
         assert_eq!(run("assert(1 + 1 == 2)\nassert(true, \"fine\")"), "");
-        assert!(report("assert(1 + 1 == 3, \"sums\")").starts_with("error: assert failed: sums\n  at test.rhom:1:1\n"));
+        assert!(report("assert(1 + 1 == 3, \"sums\")").starts_with("error: assert failed: sums\n  at test.mira:1:1\n"));
         assert!(report("assert(3)").contains("error: `assert` checks a condition, which is true or false, but this is an int"));
         assert!(report("error(\"the file is empty\", \"give it a file with a line in it\")")
-            .starts_with("error: the file is empty\n  at test.rhom:1:1\n  1 | error(\"the file is empty\", \"give it a file with a line in it\")\n    | ^\n  hint: give it a file with a line in it"));
+            .starts_with("error: the file is empty\n  at test.mira:1:1\n  1 | error(\"the file is empty\", \"give it a file with a line in it\")\n    | ^\n  hint: give it a file with a line in it"));
         assert!(report("catch { 1 }").contains("hint: `catch` comes after `try`"));
     }
 
@@ -2377,7 +2377,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(ok("quote { let y = 1 + 2 * 3 }").starts_with("quote { let y·"), true);
         // Errors: at the tree `fail` was given, or in the macro with a note.
         assert_eq!(ok("macro swap(a, b) { if kind(a) != \"name\" { fail(a, \"swap! needs names\") }\n quote { 1 } }\nswap!(f(1), x)"), "error: swap! needs names");
-        let d = image.eval("swap!(f(1), x)", "t.rhom").unwrap_err();
+        let d = image.eval("swap!(f(1), x)", "t.mira").unwrap_err();
         assert_eq!((d.pos.line, d.pos.col), (1, 7));
         assert_eq!(ok("nope!(1)"), "error: there is no macro `nope!`");
         assert_eq!(ok("print!(1)"), "error: there is no macro `print!`");
@@ -2417,12 +2417,12 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         let (_turn, image) = image();
         let ok = |src: &str| result(&image, src);
         // A constant with a type is checked when its file loads, used or not.
-        let files = Files::new("typed-constant", &[("app.rhom", "let good: int = 3\nlet wrong: bool = \"a\"\nfn main() { 1 }\n")]);
-        let d = image.load_program(&files.0.join("app.rhom")).unwrap_err();
+        let files = Files::new("typed-constant", &[("app.mira", "let good: int = 3\nlet wrong: bool = \"a\"\nfn main() { 1 }\n")]);
+        let d = image.load_program(&files.0.join("app.mira")).unwrap_err();
         assert_eq!((d.msg.as_str(), d.pos.line), ("`wrong` must be a bool, but this is a str", 2));
         // A name inside the braces of a string is a mention of it.
-        let files = Files::new("named-in-text", &[("app.rhom", "let top = 3\nfn twice(x) { x * 2 }\nfn shown() { \"{top} {twice(top)}\" }\n")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("named-in-text", &[("app.mira", "let top = 3\nfn twice(x) { x * 2 }\nfn shown() { \"{top} {twice(top)}\" }\n")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         assert_eq!(result_in(&image, "shown()", "app"), "\"3 6\"");
         // An item of a typed array literal is checked where it is written.
         let d = image.eval("fn f() {\n    let a: [int] = [1,\n        \"b\"]\n    a\n}", "test").unwrap_err();
@@ -2458,7 +2458,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(crate::parser::parse("0xfg").unwrap_err().msg, "`0xfg` is not a hex number");
         assert_eq!(crate::parser::parse("0b12").unwrap_err().msg, "`0b12` is not a binary number");
         // A saved PNG is compressed, and reads back as it was.
-        let dir = std::env::temp_dir().join(format!("rhom-png-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mira-png-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("flat.png");
         assert_eq!(ok(&format!("let img = image(200, 100)\nfor y in 0..100 {{ for x in 0..200 {{ img[x, y] = vec3(0.25, 0.5, 1.0) }} }}\nsave(img, {0:?})\nlet back = load_image({0:?})\n(back.width, back.height, back[7, 9])", file.to_str().unwrap())), "(200, 100, vec4(0.2509804, 0.5019608, 1.0, 1.0))");
@@ -2469,9 +2469,9 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn the_prompt_takes_up_the_package_of_its_directory() {
         let (_turn, image) = image();
-        let lib = Files::new("needed-lib", &[("package.rhom", "package(name: \"lib\", version: \"0.1.0\", main: \"lib.rhom\", needs: [])\n"), ("lib.rhom", "pub fn nine() { 9 }\n")]);
-        let needs = format!("package(name: \"app\", version: \"0.1.0\", main: \"app.rhom\", needs: [{:?}])\n", lib.0.to_str().unwrap());
-        let app = Files::new("needing-app", &[("package.rhom", &needs), ("app.rhom", "import lib\nfn main() { lib.nine() }\n")]);
+        let lib = Files::new("needed-lib", &[("package.mira", "package(name: \"lib\", version: \"0.1.0\", main: \"lib.mira\", needs: [])\n"), ("lib.mira", "pub fn nine() { 9 }\n")]);
+        let needs = format!("package(name: \"app\", version: \"0.1.0\", main: \"app.mira\", needs: [{:?}])\n", lib.0.to_str().unwrap());
+        let app = Files::new("needing-app", &[("package.mira", &needs), ("app.mira", "import lib\nfn main() { lib.nine() }\n")]);
         assert_eq!(result(&image, "import lib"), "error: there is no module `lib`");
         assert_eq!(image.adopt_package(&app.0, true).unwrap(), Some("app".to_string()));
         assert_eq!(result(&image, "import lib\nlib.nine()"), "9");
@@ -2510,10 +2510,10 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn macros_across_modules() {
         let (_turn, image) = image();
         let files = Files::new("macros", &[
-            ("tools.rhom", "fn helper(x) { x * 100 }\npub macro scaled(e) { quote { helper($e) } }\npub macro twice(e) { quote { $e + $e } }\nmacro hidden(e) { quote { $e } }\n"),
-            ("app.rhom", "import tools { twice! }\nimport tools\nfn f() { twice!(21) }\nfn g() { tools.scaled!(2) }\n"),
+            ("tools.mira", "fn helper(x) { x * 100 }\npub macro scaled(e) { quote { helper($e) } }\npub macro twice(e) { quote { $e + $e } }\nmacro hidden(e) { quote { $e } }\n"),
+            ("app.mira", "import tools { twice! }\nimport tools\nfn f() { twice!(21) }\nfn g() { tools.scaled!(2) }\n"),
         ]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        image.load_program(&files.0.join("app.mira")).unwrap();
         let ok = |src: &str, module: &str| match image.eval_in(src, "t", module) {
             Ok(text) => text.unwrap_or_default(),
             Err(d) => format!("error: {}", d.msg),
@@ -2531,10 +2531,10 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn cross_references_skip_locals_of_the_same_name() {
         let (_turn, image) = image();
         let files = Files::new("xref", &[
-            ("geo.rhom", "pub fn area(r: float) -> float { r * r }\n"),
-            ("app.rhom", "import geo\nstruct Disc { area: float }\nvar total = 0.0\nfn area(x: float) -> float { x }\nfn uses() -> float { geo.area(2.0) + area(1.0) }\nfn shadow(area: float) -> float { area + 1.0 }\nfn local() -> float {\n    let area = 3.0\n    var total = area\n    total = 2.0\n    total\n}\nfn field(d: Disc) -> float { d.area }\nfn sugar() -> float { 2.0.area() }\nfn closure() -> float {\n    let f = fn(area: float) { area }\n    f(1.0)\n}\nfn bump() { total = total + 1.0 }\n"),
+            ("geo.mira", "pub fn area(r: float) -> float { r * r }\n"),
+            ("app.mira", "import geo\nstruct Disc { area: float }\nvar total = 0.0\nfn area(x: float) -> float { x }\nfn uses() -> float { geo.area(2.0) + area(1.0) }\nfn shadow(area: float) -> float { area + 1.0 }\nfn local() -> float {\n    let area = 3.0\n    var total = area\n    total = 2.0\n    total\n}\nfn field(d: Disc) -> float { d.area }\nfn sugar() -> float { 2.0.area() }\nfn closure() -> float {\n    let f = fn(area: float) { area }\n    f(1.0)\n}\nfn bump() { total = total + 1.0 }\n"),
         ]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        image.load_program(&files.0.join("app.mira")).unwrap();
         let who = |kind: &str, name: &str| -> Vec<String> { image.uses_of(kind, name).into_iter().map(|(m, what, _, line, _)| format!("{what} ({m}) {line}")).collect() };
         // A parameter, a let, a closure's parameter and a field named `area` are not uses of it.
         assert_eq!(who("references", "area"), ["fn uses (app) 5", "fn uses (app) 5", "fn sugar (app) 14"]);
@@ -2551,8 +2551,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn sealed_modules() {
         let (_turn, image) = image();
-        let files = Files::new("sealed", &[("geo.rhom", "seal\npub fn len2(a: float, b: float) -> float { sq(a) + sq(b) }\npub fn sq(x: float) -> float { x * x }\n"), ("app.rhom", "import geo\n")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("sealed", &[("geo.mira", "seal\npub fn len2(a: float, b: float) -> float { sq(a) + sq(b) }\npub fn sq(x: float) -> float { x * x }\n"), ("app.mira", "import geo\n")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         let ok = |src: &str, module: &str| match image.eval_in(src, "t", module) {
             Ok(text) => text.unwrap_or_default(),
             Err(d) => format!("error: {}", d.msg),
@@ -2560,10 +2560,10 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(ok("geo.len2(3, 4)", "app"), "25.0");
         // A function of it is not defined again at the prompt, only by reloading the file.
         assert_eq!(ok("fn sq(x: float) -> float { 0.0 }", "geo"), "error: the module `geo` is sealed, so its functions are defined again only by reloading it");
-        files.write("geo.rhom", "seal\npub fn len2(a: float, b: float) -> float { sq(a) + sq(b) }\npub fn sq(x: float) -> float { 7.0 }\n");
+        files.write("geo.mira", "seal\npub fn len2(a: float, b: float) -> float { sq(a) + sq(b) }\npub fn sq(x: float) -> float { 7.0 }\n");
         assert_eq!(ok("reload geo\ngeo.len2(3, 4)", "app"), "14.0");
         // `seal m` at the prompt seals a module that is loaded, and compiles it again.
-        files.write("geo.rhom", "pub fn len2(a: float, b: float) -> float { sq(a) + sq(b) }\npub fn sq(x: float) -> float { x }\n");
+        files.write("geo.mira", "pub fn len2(a: float, b: float) -> float { sq(a) + sq(b) }\npub fn sq(x: float) -> float { x }\n");
         assert_eq!(ok("reload geo\nfn sq(x: float) -> float { x + 1 }", "geo"), "sq");
         assert_eq!(ok("seal geo\ngeo.len2(3, 4)", "app"), "9.0");
         assert_eq!(ok("seal nowhere", "app"), "error: there is no module `nowhere` to seal");
@@ -2653,14 +2653,14 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn files() {
         let (_turn, image) = image();
-        let dir = std::env::temp_dir().join(format!("rhom-test-files-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mira-test-files-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("out.txt").display().to_string();
         let code = format!("write_file(\"{path}\", \"one\\n\")\nappend_file(\"{path}\", \"two\\n\")\nlines(read_file(\"{path}\"))");
         assert_eq!(result(&image, &code), "[\"one\", \"two\"]");
         let missing = dir.join("missing.txt").display().to_string();
         assert_eq!(result(&image, &format!("read_file(\"{missing}\")")), format!("error: there is no file \"{missing}\""));
-        assert_eq!(result(&image, "(env(\"RHOM_NO_SUCH_VARIABLE\"), args())"), "(none, [])");
+        assert_eq!(result(&image, "(env(\"MIRA_NO_SUCH_VARIABLE\"), args())"), "(none, [])");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2686,8 +2686,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(result(&image, "signature(3)"), "error: `signature` needs a function or a struct, or its name as a str, but it was given an int");
         assert_eq!(result(&image, "doc(\"nothing\")"), "error: `nothing` is not defined");
         // A function of another module, by its value or by its name.
-        let files = Files::new("apropos", &[("geo.rhom", "/// How far apart.\npub fn gap(a: float, b: float) -> float { b - a }\nfn hidden_gap() { 0 }\n"), ("app.rhom", "import geo\n")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("apropos", &[("geo.mira", "/// How far apart.\npub fn gap(a: float, b: float) -> float { b - a }\nfn hidden_gap() { 0 }\n"), ("app.mira", "import geo\n")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         assert_eq!(result_in(&image, "(apropos(\"gap\"), doc(geo.gap), signature(\"geo.gap\"))", "app"), "([\"geo.gap\"], \"How far apart.\", \"fn gap(a: float, b: float) -> float\")");
     }
 
@@ -2710,7 +2710,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
 
     #[test]
     fn pictures_read_back() {
-        let file = std::env::temp_dir().join(format!("rhom-picture-{}.png", std::process::id()));
+        let file = std::env::temp_dir().join(format!("mira-picture-{}.png", std::process::id()));
         let path = file.display().to_string();
         let src = format!("let img = image(3, 2)\nimg[2, 1] = vec4(1, 0.5, 0, 1)\nimg.save(\"{path}\")\nlet back = load_image(\"{path}\")\n(back.width, back.height, back[2, 1].x, back[0, 0].x)");
         assert_eq!(run(&src), "(3, 2, 1.0, 0.0)");
@@ -2722,13 +2722,13 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn hints_for_mistakes_students_make() {
         for (src, hint) in [
-            ("x++", "Rhom has no `++` that adds one: write `x += 1`"),
-            ("let x = 1\nx--", "Rhom has no `--` that takes one away: write `x -= 1`"),
+            ("x++", "Mira has no `++` that adds one: write `x += 1`"),
+            ("let x = 1\nx--", "Mira has no `--` that takes one away: write `x -= 1`"),
             ("let = 3", "after `let` comes the new name"),
             ("fn f(x) -> { x }", "after `->` comes the type of the result"),
             ("if true { 1 } else 2", "`else` is followed by a block"),
-            ("let x = 1\nx ? 1 : 2", "Rhom has no `? :`"),
-            ("1 === 1", "compare with `==`; Rhom has no `===`"),
+            ("let x = 1\nx ? 1 : 2", "Mira has no `? :`"),
+            ("1 === 1", "compare with `==`; Mira has no `===`"),
             ("print \"hi\"", "to call `print`, put the values in brackets"),
             ("print(\"a\" \"b\")", "the values between brackets are separated by commas"),
             ("let a = [1 2]", "the elements of an array are separated by commas"),
@@ -2756,7 +2756,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn length_as_a_function() {
         assert_eq!(run("let a = [1, 2, 3]\nfn f(s: str) -> int { s.len() + len(s) }\n(a.len(), len(a), \"héllo\".len(), f(\"ab\"), [4] |> len)"), "(3, 3, 6, 4, 1)");
-        assert!(report("\"abc\".chars()").contains("error: `chars` is a part of a str that is read, not a function\n  at test.rhom:1:6"));
+        assert!(report("\"abc\".chars()").contains("error: `chars` is a part of a str that is read, not a function\n  at test.mira:1:6"));
         assert!(report("image(2, 3).width()").contains("hint: write `.width` without the brackets"));
         assert!(report("len(3)").contains("error: `len` is the length of an array, a map or a str, but this is an int"));
     }
@@ -2766,7 +2766,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         // `{expr}` in a string, with a format after a colon; `\{` is a brace itself.
         assert_eq!(run("let n = 3\nlet ms = 2.34567\n(\"frame {n}: {ms:.2} ms\", \"{\"a\" ++ \"!\"} {[1, 2][1]}\", \"a \\{b\\}\", \"{n * 2}{n}\", str(1.0 / 3, \".3\"))"), "(\"frame 3: 2.35 ms\", \"a! 2\", \"a {b}\", \"63\", \"0.333\")");
         assert_eq!(
-            run("(split(\"a,b,,c\", \",\"), join([\"x\", \"y\"], \", \"), trim(\" hi \\n\"), upper(\"ab\"), lower(\"AB\"), starts_with(\"rhom\", \"rh\"), ends_with(\"rhom\", \"x\"), contains(\"rhom\", \"ho\"), find(\"rhom\", \"o\"), find(\"rhom\", \"z\"), replace(\"a-b\", \"-\", \"+\"), parse_int(\" 42 \"), parse_int(\"x\"), parse_float(\"2.5\"), \"héllo\".len, \"héllo\".chars)"),
+            run("(split(\"a,b,,c\", \",\"), join([\"x\", \"y\"], \", \"), trim(\" hi \\n\"), upper(\"ab\"), lower(\"AB\"), starts_with(\"mira\", \"mi\"), ends_with(\"mira\", \"x\"), contains(\"mira\", \"ir\"), find(\"mira\", \"r\"), find(\"mira\", \"z\"), replace(\"a-b\", \"-\", \"+\"), parse_int(\" 42 \"), parse_int(\"x\"), parse_float(\"2.5\"), \"héllo\".len, \"héllo\".chars)"),
             "([\"a\", \"b\", \"\", \"c\"], \"x, y\", \"hi\", \"AB\", \"ab\", true, false, true, 2, -1, \"a+b\", 42, none, 2.5, 6, 5)"
         );
         // Typed code knows what they give.
@@ -2779,7 +2779,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         // Mistakes.
         assert!(report("\"a {} b\"").contains("error: there is nothing between `{` and `}`"));
         assert!(report("\"a {n b\"").contains("error: this `{` in a string has no `}`"));
-        assert!(report("let n = 1\n\"x {n +} y\"").contains("error: expected an expression, found `}`\n  at test.rhom:2:8"));
+        assert!(report("let n = 1\n\"x {n +} y\"").contains("error: expected an expression, found `}`\n  at test.mira:2:8"));
         assert!(report("str(1.5, \"x\")").contains("error: `x` is not a format that `str` knows"));
         assert!(report("join([1, 2], \",\")").contains("hint: make text of each first"));
         assert!(report("sort([vec3(1), vec3(2)])").contains("hint: give `sort` a function that says which of two comes first"));
@@ -2893,32 +2893,32 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         let mut wrong = Vec::new();
         let point = "struct Point { x: float, y: float }\n";
         for (src, expected) in [
-            ("let p = Point(1, 2)\np.z", "error: `Point` has no field `z`\n  at test.rhom:3:2\n  3 | p.z\n    |  ^\n  hint: the fields of `Point` are: x, y"),
-            ("fn f(p: Point) -> float { p.xx }", "error: `Point` has no field `xx`\n  at test.rhom:2:28\n  2 | fn f(p: Point) -> float { p.xx }\n    |                            ^\n  hint: the fields of `Point` are: x, y"),
-            ("fn f(p) { p.z }\nf(Point(1, 2))", "error: `Point` has no field `z`\n  at test.rhom:2:12\n  2 | fn f(p) { p.z }\n    |            ^\n  hint: the fields of `Point` are: x, y\n  backtrace:\n    [0] f          at test.rhom:2:12\n    [1] top level  at test.rhom:3:1"),
-            ("Point(1)", "error: `Point` needs a value for `y`\n  at test.rhom:2:1\n  2 | Point(1)\n    | ^\n  note: `Point` is defined as `struct Point { x: float, y: float }`\n  hint: give it by name, as in `Point(y: ...)`, or give the field a default where the struct is defined: `y = ...`"),
-            ("let make = Point\nmake(1, 2, 3)", "error: `Point` has 2 fields (x, y), but this gives it 3 values\n  at test.rhom:3:1\n  3 | make(1, 2, 3)\n    | ^\n  note: `Point` is defined as `struct Point { x: float, y: float }`"),
-            ("Point(1, \"two\")", "error: field `y` of `Point` must be a float, but this is a str\n  at test.rhom:2:10\n  2 | Point(1, \"two\")\n    |          ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("fn f(p: Point) { p }\nf(3)", "error: argument 1 of `f` must be a Point, but this is an int\n  at test.rhom:3:3\n  3 | f(3)\n    |   ^\n  hint: make one with `Point(...)`"),
-            ("Point(1, 2) + Point(3, 4)", "error: `+` is not defined for two Points\n  at test.rhom:2:13\n  2 | Point(1, 2) + Point(3, 4)\n    |             ^\n  hint: an operator is a function, so you can define it for your type: `fn +(a: Point, b: Point) { ... }`"),
-            ("fn f(a, b) { a * b }\nf(Point(1, 2), 2)", "error: `*` is not defined for a Point and an int\n  at test.rhom:2:16\n  2 | fn f(a, b) { a * b }\n    |                ^\n  hint: an operator is a function, so you can define it for your type: `fn *(a: Point, b: int) { ... }`\n  backtrace:\n    [0] f          at test.rhom:2:16\n    [1] top level  at test.rhom:3:1"),
-            ("let n = 5\nn.x", "error: this is an int, which has no fields\n  at test.rhom:3:2\n  3 | n.x\n    |  ^\n  hint: only a struct has fields; to call a function `x` on the value, add the brackets: `.x()`"),
-            ("fn f(n: int) { n.x }", "error: this is an int, which has no fields\n  at test.rhom:2:17\n  2 | fn f(n: int) { n.x }\n    |                 ^\n  hint: only a struct has fields; to call a function `x` on the value, add the brackets: `.x()`"),
-            ("let p = Point(1, 2)\np.x = 3", "error: `p` was declared with `let`, so its value cannot be changed\n  at test.rhom:3:1\n  3 | p.x = 3\n    | ^\n  hint: declare it with `var p = ...` if it needs to change"),
-            ("var p = Point(1, 2)\np.x = \"left\"", "error: field `x` of `Point` must be a float, but this is a str\n  at test.rhom:3:2\n  3 | p.x = \"left\"\n    |  ^\n  note: `Point` is defined as `struct Point { x: float, y: float }`\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("fn area(r: float) -> float { r * r }\nfn area(w: float, h: float) -> float { w * h }\narea(\"big\")", "error: argument 1 of `area` must be a float, but this is a str\n  at test.rhom:4:6\n  4 | area(\"big\")\n    |      ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("fn area(r: float) -> float { r * r }\nfn area(w: float, h: float) -> float { w * h }\narea(1, 2, 3)", "error: no definition of `area` takes 3 arguments\n  at test.rhom:4:1\n  4 | area(1, 2, 3)\n    | ^\n  note: `area` has these definitions: `fn area(r: float) -> float`, `fn area(w: float, h: float) -> float`"),
-            ("fn f(a: int, b) { 1 }\nfn f(a, b: int) { 2 }\nf(1, 2)", "error: two definitions of `f` fit (an int, an int) equally well: `fn f(a: int, b)` and `fn f(a, b: int)`\n  at test.rhom:4:1\n  4 | f(1, 2)\n    | ^\n  hint: add a definition whose parameters have exactly these types"),
-            ("fn +(a: int, b: int) -> int { a - b }", "error: a definition of `+` needs a parameter whose type is a struct\n  at test.rhom:2:1\n  2 | fn +(a: int, b: int) -> int { a - b }\n    | ^\n  hint: what `+` does for the built-in types cannot be changed; define it for a type of your own, as in `fn +(a: Color, b: Color)`"),
-            ("fn +(a: Point) -> Point { a }", "error: a definition of `+` takes two parameters, the left side and the right side\n  at test.rhom:2:1\n  2 | fn +(a: Point) -> Point { a }\n    | ^"),
-            ("fn length(p: Point) -> float { p.x }\nlength(\"abc\")", "error: `length` needs a vector, but it was given a str\n  at test.rhom:3:1\n  3 | length(\"abc\")\n    | ^"),
-            ("fn Point(x) { x }", "error: `Point` is a struct, so a function cannot have its name\n  at test.rhom:2:1\n  2 | fn Point(x) { x }\n    | ^\n  hint: give the function another name"),
-            ("fn outer() {\n    fn inner() { 1 }\n    inner()\n}", "error: a function with a name can only be at the top level of a file, not inside a function or a block\n  at test.rhom:3:5\n  3 |     fn inner() { 1 }\n    |     ^\n  hint: for a function inside a function, write `let inner = fn(...) { ... }`"),
-            ("fn f(c: Colour) { c }", "error: `Colour` is not a type that Rhom has\n  at test.rhom:2:6\n  2 | fn f(c: Colour) { c }\n    |      ^\n  hint: the types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define; a struct must be defined before it is used as a type"),
-            ("struct Line { a: Point, a: Point }", "error: the field `a` is declared twice\n  at test.rhom:2:25\n  2 | struct Line { a: Point, a: Point }\n    |                         ^\n  hint: give each field its own name"),
-            ("struct Size(w, h)", "error: expected `{`, found `(`\n  at test.rhom:2:12\n  2 | struct Size(w, h)\n    |            ^\n  hint: the fields of a struct go between braces: `struct Size { x: float, y: float }`"),
-            ("let t = (1, 2)\nt[0]", "error: this is a tuple, which cannot be indexed\n  at test.rhom:3:1\n  3 | t[0]\n    | ^\n  hint: a tuple's parts are read with `t.0`, `t.1`, ..."),
-            ("let p = Point(1, 2)\n-p", "error: `-` is not defined for a Point\n  at test.rhom:3:1\n  3 | -p\n    | ^\n  hint: an operator is a function, so you can define it for your type: `fn -(a: Point) { ... }`"),
+            ("let p = Point(1, 2)\np.z", "error: `Point` has no field `z`\n  at test.mira:3:2\n  3 | p.z\n    |  ^\n  hint: the fields of `Point` are: x, y"),
+            ("fn f(p: Point) -> float { p.xx }", "error: `Point` has no field `xx`\n  at test.mira:2:28\n  2 | fn f(p: Point) -> float { p.xx }\n    |                            ^\n  hint: the fields of `Point` are: x, y"),
+            ("fn f(p) { p.z }\nf(Point(1, 2))", "error: `Point` has no field `z`\n  at test.mira:2:12\n  2 | fn f(p) { p.z }\n    |            ^\n  hint: the fields of `Point` are: x, y\n  backtrace:\n    [0] f          at test.mira:2:12\n    [1] top level  at test.mira:3:1"),
+            ("Point(1)", "error: `Point` needs a value for `y`\n  at test.mira:2:1\n  2 | Point(1)\n    | ^\n  note: `Point` is defined as `struct Point { x: float, y: float }`\n  hint: give it by name, as in `Point(y: ...)`, or give the field a default where the struct is defined: `y = ...`"),
+            ("let make = Point\nmake(1, 2, 3)", "error: `Point` has 2 fields (x, y), but this gives it 3 values\n  at test.mira:3:1\n  3 | make(1, 2, 3)\n    | ^\n  note: `Point` is defined as `struct Point { x: float, y: float }`"),
+            ("Point(1, \"two\")", "error: field `y` of `Point` must be a float, but this is a str\n  at test.mira:2:10\n  2 | Point(1, \"two\")\n    |          ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("fn f(p: Point) { p }\nf(3)", "error: argument 1 of `f` must be a Point, but this is an int\n  at test.mira:3:3\n  3 | f(3)\n    |   ^\n  hint: make one with `Point(...)`"),
+            ("Point(1, 2) + Point(3, 4)", "error: `+` is not defined for two Points\n  at test.mira:2:13\n  2 | Point(1, 2) + Point(3, 4)\n    |             ^\n  hint: an operator is a function, so you can define it for your type: `fn +(a: Point, b: Point) { ... }`"),
+            ("fn f(a, b) { a * b }\nf(Point(1, 2), 2)", "error: `*` is not defined for a Point and an int\n  at test.mira:2:16\n  2 | fn f(a, b) { a * b }\n    |                ^\n  hint: an operator is a function, so you can define it for your type: `fn *(a: Point, b: int) { ... }`\n  backtrace:\n    [0] f          at test.mira:2:16\n    [1] top level  at test.mira:3:1"),
+            ("let n = 5\nn.x", "error: this is an int, which has no fields\n  at test.mira:3:2\n  3 | n.x\n    |  ^\n  hint: only a struct has fields; to call a function `x` on the value, add the brackets: `.x()`"),
+            ("fn f(n: int) { n.x }", "error: this is an int, which has no fields\n  at test.mira:2:17\n  2 | fn f(n: int) { n.x }\n    |                 ^\n  hint: only a struct has fields; to call a function `x` on the value, add the brackets: `.x()`"),
+            ("let p = Point(1, 2)\np.x = 3", "error: `p` was declared with `let`, so its value cannot be changed\n  at test.mira:3:1\n  3 | p.x = 3\n    | ^\n  hint: declare it with `var p = ...` if it needs to change"),
+            ("var p = Point(1, 2)\np.x = \"left\"", "error: field `x` of `Point` must be a float, but this is a str\n  at test.mira:3:2\n  3 | p.x = \"left\"\n    |  ^\n  note: `Point` is defined as `struct Point { x: float, y: float }`\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("fn area(r: float) -> float { r * r }\nfn area(w: float, h: float) -> float { w * h }\narea(\"big\")", "error: argument 1 of `area` must be a float, but this is a str\n  at test.mira:4:6\n  4 | area(\"big\")\n    |      ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("fn area(r: float) -> float { r * r }\nfn area(w: float, h: float) -> float { w * h }\narea(1, 2, 3)", "error: no definition of `area` takes 3 arguments\n  at test.mira:4:1\n  4 | area(1, 2, 3)\n    | ^\n  note: `area` has these definitions: `fn area(r: float) -> float`, `fn area(w: float, h: float) -> float`"),
+            ("fn f(a: int, b) { 1 }\nfn f(a, b: int) { 2 }\nf(1, 2)", "error: two definitions of `f` fit (an int, an int) equally well: `fn f(a: int, b)` and `fn f(a, b: int)`\n  at test.mira:4:1\n  4 | f(1, 2)\n    | ^\n  hint: add a definition whose parameters have exactly these types"),
+            ("fn +(a: int, b: int) -> int { a - b }", "error: a definition of `+` needs a parameter whose type is a struct\n  at test.mira:2:1\n  2 | fn +(a: int, b: int) -> int { a - b }\n    | ^\n  hint: what `+` does for the built-in types cannot be changed; define it for a type of your own, as in `fn +(a: Color, b: Color)`"),
+            ("fn +(a: Point) -> Point { a }", "error: a definition of `+` takes two parameters, the left side and the right side\n  at test.mira:2:1\n  2 | fn +(a: Point) -> Point { a }\n    | ^"),
+            ("fn length(p: Point) -> float { p.x }\nlength(\"abc\")", "error: `length` needs a vector, but it was given a str\n  at test.mira:3:1\n  3 | length(\"abc\")\n    | ^"),
+            ("fn Point(x) { x }", "error: `Point` is a struct, so a function cannot have its name\n  at test.mira:2:1\n  2 | fn Point(x) { x }\n    | ^\n  hint: give the function another name"),
+            ("fn outer() {\n    fn inner() { 1 }\n    inner()\n}", "error: a function with a name can only be at the top level of a file, not inside a function or a block\n  at test.mira:3:5\n  3 |     fn inner() { 1 }\n    |     ^\n  hint: for a function inside a function, write `let inner = fn(...) { ... }`"),
+            ("fn f(c: Colour) { c }", "error: `Colour` is not a type that Mira has\n  at test.mira:2:6\n  2 | fn f(c: Colour) { c }\n    |      ^\n  hint: the types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define; a struct must be defined before it is used as a type"),
+            ("struct Line { a: Point, a: Point }", "error: the field `a` is declared twice\n  at test.mira:2:25\n  2 | struct Line { a: Point, a: Point }\n    |                         ^\n  hint: give each field its own name"),
+            ("struct Size(w, h)", "error: expected `{`, found `(`\n  at test.mira:2:12\n  2 | struct Size(w, h)\n    |            ^\n  hint: the fields of a struct go between braces: `struct Size { x: float, y: float }`"),
+            ("let t = (1, 2)\nt[0]", "error: this is a tuple, which cannot be indexed\n  at test.mira:3:1\n  3 | t[0]\n    | ^\n  hint: a tuple's parts are read with `t.0`, `t.1`, ..."),
+            ("let p = Point(1, 2)\n-p", "error: `-` is not defined for a Point\n  at test.mira:3:1\n  3 | -p\n    | ^\n  hint: an operator is a function, so you can define it for your type: `fn -(a: Point) { ... }`"),
         ] {
             reports(&mut wrong, &format!("{point}{src}"), expected);
         }
@@ -2929,8 +2929,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn declarations_wait_until_code_mentions_them() {
         let (_turn, image) = image();
         let binds = "pub let A = 1\npub let B = 2\npub extern fn labs(x: i64) -> i64\npub fn twice() { B2 * 2 }\npub let B2 = 21\npub let late = 7\n";
-        let files = Files::new("waiting", &[("binds.rhom", binds), ("app.rhom", "import binds\n")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("waiting", &[("binds.mira", binds), ("app.mira", "import binds\n")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         let ok = |src: &str, module: &str| match image.eval_in(src, "t", module) {
             Ok(text) => text.unwrap_or_default(),
             Err(d) => format!("error: {}", d.msg),
@@ -2947,20 +2947,20 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(ok("import binds { late }\nlate", "main"), "7");
         assert!(image.waiting().is_empty());
         // The file changes: a name that is defined is defined again at once.
-        files.write("binds.rhom", &binds.replace("B = 2", "B = 3").replace("late = 7", "later = 8"));
+        files.write("binds.mira", &binds.replace("B = 2", "B = 3").replace("late = 7", "later = 8"));
         assert_eq!(ok("reload binds\n(binds.B, binds.later)", "app"), "(3, 8)");
         assert_eq!(ok("binds.late", "app"), "error: the module `binds` has no name `late`");
         // A C function that is not there is reported when the file loads, not when it is first called.
-        files.write("wrong.rhom", "pub let fine = 1\npub extern fn no_such_function_xyz(x: i32) -> i32\n");
+        files.write("wrong.mira", "pub let fine = 1\npub extern fn no_such_function_xyz(x: i32) -> i32\n");
         assert_eq!(ok("import wrong", "app"), "error: there is no C function `no_such_function_xyz` in this program or the libraries it has opened");
     }
 
     #[test]
     fn a_name_mentioned_before_its_file_loads_does_not_wait() {
         let (_turn, image) = image();
-        let files = Files::new("mentioned", &[("main.rhom", "let K = 5\nlet J = 6\n")]);
+        let files = Files::new("mentioned", &[("main.mira", "let K = 5\nlet J = 6\n")]);
         image.eval("fn early() { K }", "t").unwrap();
-        image.load_program(&files.0.join("main.rhom")).unwrap();
+        image.load_program(&files.0.join("main.mira")).unwrap();
         assert_eq!(image.waiting(), ["J"]);
         assert_eq!(result(&image, "early() + J"), "11");
     }
@@ -2969,9 +2969,9 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn text_of_several_lines() {
         assert_eq!(run("let t = \"\"\"\n    one {x}\n      two \\n\n    \"\"\"\nt == \"one \\{x\\}\\n  two \\\\n\""), "true");
         assert_eq!(run("\"\"\"a\"b\"\"\" ++ \"\"\"\n  c\n d\"\"\""), "\"a\\\"b c\\nd\"");
-        assert_eq!(report("let t = \"\"\"\n  never closed\n"), "error: this text has no closing `\"\"\"`\n  at test.rhom:1:9\n  1 | let t = \"\"\"\n    |         ^\n  hint: add `\"\"\"` on a line after the text");
+        assert_eq!(report("let t = \"\"\"\n  never closed\n"), "error: this text has no closing `\"\"\"`\n  at test.mira:1:9\n  1 | let t = \"\"\"\n    |         ^\n  hint: add `\"\"\"` on a line after the text");
         assert_eq!(run("let p = alloc(8)\nwrite_u8(p, 0, 104)\nwrite_u8(p, 1, 105)\nwrite_u8(p, 2, 33)\nlet t = read_text(p, 2)\nfree(p)\nt"), "\"hi\"");
-        assert_eq!(report("read_text(alloc(8), -1)"), "error: `read_text` needs the number of bytes to read, but it was given a negative number\n  at test.rhom:1:1\n  1 | read_text(alloc(8), -1)\n    | ^\n  hint: C gives the length beside the ptr; for text that ends at a zero byte use `read_str(p)`");
+        assert_eq!(report("read_text(alloc(8), -1)"), "error: `read_text` needs the number of bytes to read, but it was given a negative number\n  at test.mira:1:1\n  1 | read_text(alloc(8), -1)\n    | ^\n  hint: C gives the length beside the ptr; for text that ends at a zero byte use `read_str(p)`");
     }
 
     #[test]
@@ -2995,18 +2995,18 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_for_named_fields() {
         let rect = "struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }\n";
         let cases: &[(&str, &str)] = &[
-            ("Rect(w: 1)", "error: `Rect` needs a value for `h`\n  at test.rhom:2:1\n  2 | Rect(w: 1)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`\n  hint: give it by name, as in `Rect(h: ...)`, or give the field a default where the struct is defined: `h = ...`"),
-            ("Rect(w: 1, h: 2, z: 3)", "error: `Rect` has no field `z`\n  at test.rhom:2:18\n  2 | Rect(w: 1, h: 2, z: 3)\n    |                  ^\n  hint: the fields of `Rect` are: x, y, w, h"),
-            ("Rect(1, x: 2, w: 1, h: 1)", "error: the field `x` of `Rect` is given twice\n  at test.rhom:2:9\n  2 | Rect(1, x: 2, w: 1, h: 1)\n    |         ^\n  hint: give each field one value; a value without a name goes to the fields in order, from the first"),
-            ("Rect(w: 1, 2)", "error: a value without a name comes after a named one\n  at test.rhom:2:12\n  2 | Rect(w: 1, 2)\n    |            ^\n  hint: write the values without names first, in order, then the named ones"),
-            ("Rect(1, 2, 3, 4, 5)", "error: `Rect` has 4 fields (x, y, w, h), but this gives it 5 values\n  at test.rhom:2:1\n  2 | Rect(1, 2, 3, 4, 5)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`"),
-            ("let m = Rect\nm(w: 1)", "error: `Rect` needs a value for `h`\n  at test.rhom:3:1\n  3 | m(w: 1)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`\n  hint: give it by name, as in `Rect(h: ...)`, or give the field a default where the struct is defined: `h = ...`"),
-            ("let m = Rect\nm(1, w: 2, h: 3, x: 4)", "error: the field `x` of `Rect` is given twice\n  at test.rhom:3:1\n  3 | m(1, w: 2, h: 3, x: 4)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`\n  hint: give each field one value; a value without a name goes to the fields in order, from the first"),
-            ("print(w: 1)", "error: `print` does not take named values\n  at test.rhom:2:1\n  2 | print(w: 1)\n    | ^\n  hint: names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
-            ("Rect(w: \"wide\", h: 1)", "error: field `w` of `Rect` must be an int, but this is a str\n  at test.rhom:2:9\n  2 | Rect(w: \"wide\", h: 1)\n    |         ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("struct P { a = 1 / 0, b }\nP(b: 2)", "error: an int cannot be divided by zero\n  at test.rhom:2:18\n  2 | struct P { a = 1 / 0, b }\n    |                  ^\n  hint: check that the number on the right is not 0 before dividing\n  backtrace:\n    [0] this function  at test.rhom:2:18\n    [1] top level      at test.rhom:3:1"),
-            ("let q = (x: 1)", "error: expected `,` or `)`, found `:`\n  at test.rhom:2:11\n  2 | let q = (x: 1)\n    |           ^"),
-            ("let f = fn(n) { n }\nf(n: 1)", "error: this function does not take named values\n  at test.rhom:3:1\n  3 | f(n: 1)\n    | ^\n  hint: names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
+            ("Rect(w: 1)", "error: `Rect` needs a value for `h`\n  at test.mira:2:1\n  2 | Rect(w: 1)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`\n  hint: give it by name, as in `Rect(h: ...)`, or give the field a default where the struct is defined: `h = ...`"),
+            ("Rect(w: 1, h: 2, z: 3)", "error: `Rect` has no field `z`\n  at test.mira:2:18\n  2 | Rect(w: 1, h: 2, z: 3)\n    |                  ^\n  hint: the fields of `Rect` are: x, y, w, h"),
+            ("Rect(1, x: 2, w: 1, h: 1)", "error: the field `x` of `Rect` is given twice\n  at test.mira:2:9\n  2 | Rect(1, x: 2, w: 1, h: 1)\n    |         ^\n  hint: give each field one value; a value without a name goes to the fields in order, from the first"),
+            ("Rect(w: 1, 2)", "error: a value without a name comes after a named one\n  at test.mira:2:12\n  2 | Rect(w: 1, 2)\n    |            ^\n  hint: write the values without names first, in order, then the named ones"),
+            ("Rect(1, 2, 3, 4, 5)", "error: `Rect` has 4 fields (x, y, w, h), but this gives it 5 values\n  at test.mira:2:1\n  2 | Rect(1, 2, 3, 4, 5)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`"),
+            ("let m = Rect\nm(w: 1)", "error: `Rect` needs a value for `h`\n  at test.mira:3:1\n  3 | m(w: 1)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`\n  hint: give it by name, as in `Rect(h: ...)`, or give the field a default where the struct is defined: `h = ...`"),
+            ("let m = Rect\nm(1, w: 2, h: 3, x: 4)", "error: the field `x` of `Rect` is given twice\n  at test.mira:3:1\n  3 | m(1, w: 2, h: 3, x: 4)\n    | ^\n  note: `Rect` is defined as `struct Rect { x: i32 = 0, y: i32 = 0, w: i32, h: i32 }`\n  hint: give each field one value; a value without a name goes to the fields in order, from the first"),
+            ("print(w: 1)", "error: `print` does not take named values\n  at test.mira:2:1\n  2 | print(w: 1)\n    | ^\n  hint: names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
+            ("Rect(w: \"wide\", h: 1)", "error: field `w` of `Rect` must be an int, but this is a str\n  at test.mira:2:9\n  2 | Rect(w: \"wide\", h: 1)\n    |         ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("struct P { a = 1 / 0, b }\nP(b: 2)", "error: an int cannot be divided by zero\n  at test.mira:2:18\n  2 | struct P { a = 1 / 0, b }\n    |                  ^\n  hint: check that the number on the right is not 0 before dividing\n  backtrace:\n    [0] this function  at test.mira:2:18\n    [1] top level      at test.mira:3:1"),
+            ("let q = (x: 1)", "error: expected `,` or `)`, found `:`\n  at test.mira:2:11\n  2 | let q = (x: 1)\n    |           ^"),
+            ("let f = fn(n) { n }\nf(n: 1)", "error: this function does not take named values\n  at test.mira:3:1\n  3 | f(n: 1)\n    | ^\n  hint: names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
         ];
         let mut wrong = Vec::new();
         for (src, expected) in cases {
@@ -3019,8 +3019,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn a_struct_waits_with_what_it_mentions() {
         let (_turn, image) = image();
         let shapes = "pub let BIG = 9\npub struct Dot { x: i32 = 0, y: i32 = 0 }\npub struct Line { from: Dot = Dot(), to: Dot = Dot(x: BIG) }\npub struct Unused { n: i32 }\npub extern fn labs(x: i64) -> i64\n";
-        let files = Files::new("waiting-structs", &[("shapes.rhom", shapes), ("app.rhom", "import shapes\n")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("waiting-structs", &[("shapes.mira", shapes), ("app.mira", "import shapes\n")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         assert_eq!(image.waiting(), ["BIG", "Dot", "Line", "Unused", "labs"]);
         assert_eq!(result_in(&image, "shapes.Line(from: shapes.Dot(1, 2))", "app"), "Line(Dot(1, 2), Dot(9, 0))");
         assert_eq!(image.waiting(), ["Unused", "labs"]);
@@ -3050,20 +3050,20 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_for_named_arguments() {
         let start = "struct P { x }\nfn sphere(radius: float, colour = \"white\", shiny = false) { radius }\n";
         let cases: &[(&str, &str)] = &[
-            ("sphere()", "error: `sphere` needs a value for `radius`\n  at test.rhom:3:1\n  3 | sphere()\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: give it, in its place or by name as in `sphere(radius: ...)`, or give the parameter a default where the function is defined: `radius = ...`"),
-            ("sphere(1, size: 2)", "error: `sphere` has no parameter `size`\n  at test.rhom:3:1\n  3 | sphere(1, size: 2)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: the parameters of `sphere` are: radius, colour, shiny"),
-            ("sphere(1, radius: 2)", "error: the parameter `radius` of `sphere` is given twice\n  at test.rhom:3:1\n  3 | sphere(1, radius: 2)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: give each parameter one value; a value without a name goes to the parameters in order, from the first"),
-            ("sphere(1, 2, 3, 4, 5)", "error: `sphere` takes 3 arguments, but this call gives it 5\n  at test.rhom:3:1\n  3 | sphere(1, 2, 3, 4, 5)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`"),
-            ("sphere(colour: 1, 2)", "error: a value without a name comes after a named one\n  at test.rhom:3:19\n  3 | sphere(colour: 1, 2)\n    |                   ^\n  hint: write the values without names first, in order, then the named ones"),
-            ("sphere(\"big\")", "error: parameter `radius` of `sphere` must be a float, but this is a str\n  at test.rhom:3:1\n  3 | sphere(\"big\")\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("sphere(\"big\", shiny: true)", "error: parameter `radius` of `sphere` must be a float, but this is a str\n  at test.rhom:3:1\n  3 | sphere(\"big\", shiny: true)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("fn sphere(a, b) { a }", "error: `sphere` is already defined with defaults, as `fn sphere(radius: float, colour = \"white\", shiny = false)`, so it cannot have a second definition\n  at test.rhom:3:1\n  3 | fn sphere(a, b) { a }\n    | ^\n  hint: give this function a name of its own, or take the defaults away from the other definition"),
-            ("fn area(w, h) { w }\nfn area(w) { w }\narea(w: 1)", "error: `area` does not take named values\n  at test.rhom:5:1\n  5 | area(w: 1)\n    | ^\n  hint: names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
-            ("fn area(w, h) { w }\nfn area(w = 2) { w }", "error: `area` has another definition, so its parameters cannot have defaults\n  at test.rhom:4:9\n  4 | fn area(w = 2) { w }\n    |         ^\n  hint: take `= ...` away from `w`, or give this function a name of its own"),
-            ("let f = fn(a, b = 2) { a }", "error: the parameter `b` has a default, which only a function with a name can give\n  at test.rhom:3:15\n  3 | let f = fn(a, b = 2) { a }\n    |               ^\n  hint: define the function at the top level, as `fn name(...) { ... }`, or take the default away"),
-            ("let n = 5\nn(w: 1)", "error: named values are for a struct or a function, but this is an int\n  at test.rhom:4:1\n  4 | n(w: 1)\n    | ^\n  hint: check the name before the brackets"),
-            ("fn bad(a, b = 1 / 0) { a }\nbad(1)", "error: an int cannot be divided by zero\n  at test.rhom:3:17\n  3 | fn bad(a, b = 1 / 0) { a }\n    |                 ^\n  hint: check that the number on the right is not 0 before dividing\n  backtrace:\n    [0] this function  at test.rhom:3:17\n    [1] top level      at test.rhom:4:1"),
-            ("fn +(a: P, b: P = P(1)) { a }", "error: `+` is an operator, and the parameters of an operator cannot have defaults\n  at test.rhom:3:12\n  3 | fn +(a: P, b: P = P(1)) { a }\n    |            ^\n  hint: take `= ...` away from `b`"),
+            ("sphere()", "error: `sphere` needs a value for `radius`\n  at test.mira:3:1\n  3 | sphere()\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: give it, in its place or by name as in `sphere(radius: ...)`, or give the parameter a default where the function is defined: `radius = ...`"),
+            ("sphere(1, size: 2)", "error: `sphere` has no parameter `size`\n  at test.mira:3:1\n  3 | sphere(1, size: 2)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: the parameters of `sphere` are: radius, colour, shiny"),
+            ("sphere(1, radius: 2)", "error: the parameter `radius` of `sphere` is given twice\n  at test.mira:3:1\n  3 | sphere(1, radius: 2)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: give each parameter one value; a value without a name goes to the parameters in order, from the first"),
+            ("sphere(1, 2, 3, 4, 5)", "error: `sphere` takes 3 arguments, but this call gives it 5\n  at test.mira:3:1\n  3 | sphere(1, 2, 3, 4, 5)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`"),
+            ("sphere(colour: 1, 2)", "error: a value without a name comes after a named one\n  at test.mira:3:19\n  3 | sphere(colour: 1, 2)\n    |                   ^\n  hint: write the values without names first, in order, then the named ones"),
+            ("sphere(\"big\")", "error: parameter `radius` of `sphere` must be a float, but this is a str\n  at test.mira:3:1\n  3 | sphere(\"big\")\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("sphere(\"big\", shiny: true)", "error: parameter `radius` of `sphere` must be a float, but this is a str\n  at test.mira:3:1\n  3 | sphere(\"big\", shiny: true)\n    | ^\n  note: `sphere` is defined as `fn sphere(radius: float, colour = \"white\", shiny = false)`\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("fn sphere(a, b) { a }", "error: `sphere` is already defined with defaults, as `fn sphere(radius: float, colour = \"white\", shiny = false)`, so it cannot have a second definition\n  at test.mira:3:1\n  3 | fn sphere(a, b) { a }\n    | ^\n  hint: give this function a name of its own, or take the defaults away from the other definition"),
+            ("fn area(w, h) { w }\nfn area(w) { w }\narea(w: 1)", "error: `area` does not take named values\n  at test.mira:5:1\n  5 | area(w: 1)\n    | ^\n  hint: names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
+            ("fn area(w, h) { w }\nfn area(w = 2) { w }", "error: `area` has another definition, so its parameters cannot have defaults\n  at test.mira:4:9\n  4 | fn area(w = 2) { w }\n    |         ^\n  hint: take `= ...` away from `w`, or give this function a name of its own"),
+            ("let f = fn(a, b = 2) { a }", "error: the parameter `b` has a default, which only a function with a name can give\n  at test.mira:3:15\n  3 | let f = fn(a, b = 2) { a }\n    |               ^\n  hint: define the function at the top level, as `fn name(...) { ... }`, or take the default away"),
+            ("let n = 5\nn(w: 1)", "error: named values are for a struct or a function, but this is an int\n  at test.mira:4:1\n  4 | n(w: 1)\n    | ^\n  hint: check the name before the brackets"),
+            ("fn bad(a, b = 1 / 0) { a }\nbad(1)", "error: an int cannot be divided by zero\n  at test.mira:3:17\n  3 | fn bad(a, b = 1 / 0) { a }\n    |                 ^\n  hint: check that the number on the right is not 0 before dividing\n  backtrace:\n    [0] this function  at test.mira:3:17\n    [1] top level      at test.mira:4:1"),
+            ("fn +(a: P, b: P = P(1)) { a }", "error: `+` is an operator, and the parameters of an operator cannot have defaults\n  at test.mira:3:12\n  3 | fn +(a: P, b: P = P(1)) { a }\n    |            ^\n  hint: take `= ...` away from `b`"),
         ];
         let mut wrong = Vec::new();
         for (src, expected) in cases {
@@ -3081,27 +3081,27 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         // One that takes any number of values has no names, and neither has one that a program added a definition to.
         is("vec3(x: 1, y: 2, z: 3)", "error: `vec3` does not take named values");
         is("struct P { x }\nfn max(a: P, b: P) { a }\nmax(a: 1, b: 2)", "error: `max` does not take named values");
-        let whole = |src: &str| image.render(&image.eval(src, "test.rhom").expect_err("the source should fail"));
-        assert_eq!(whole("image(width: 4)"), "error: `image` needs a value for `height`\n  at test.rhom:1:1\n  1 | image(width: 4)\n    | ^\n  note: `image` is defined as `fn image(width, height)`\n  hint: give it, in its place or by name as in `image(height: ...)`");
-        assert_eq!(whole("image(wide: 4, height: 2)"), "error: `image` has no parameter `wide`\n  at test.rhom:1:1\n  1 | image(wide: 4, height: 2)\n    | ^\n  note: `image` is defined as `fn image(width, height)`\n  hint: the parameters of `image` are: width, height");
+        let whole = |src: &str| image.render(&image.eval(src, "test.mira").expect_err("the source should fail"));
+        assert_eq!(whole("image(width: 4)"), "error: `image` needs a value for `height`\n  at test.mira:1:1\n  1 | image(width: 4)\n    | ^\n  note: `image` is defined as `fn image(width, height)`\n  hint: give it, in its place or by name as in `image(height: ...)`");
+        assert_eq!(whole("image(wide: 4, height: 2)"), "error: `image` has no parameter `wide`\n  at test.mira:1:1\n  1 | image(wide: 4, height: 2)\n    | ^\n  note: `image` is defined as `fn image(width, height)`\n  hint: the parameters of `image` are: width, height");
     }
 
     #[test]
     fn packages_and_what_they_need() {
         let shapes: &[(&str, &str)] = &[
-            ("shapes/package.rhom", "package(name: \"shapes\", version: \"0.2.0\", main: \"src/shapes.rhom\")\n"),
-            ("shapes/src/shapes.rhom", "import mesh\nimport solids.cube\npub fn describe() { (mesh.corners(), cube.side()) }\n"),
-            ("shapes/src/mesh.rhom", "pub fn corners() { 8 }\n"),
-            ("shapes/src/solids/cube.rhom", "import mesh\npub fn side() { mesh.corners() / 4 }\n"),
-            ("orbit/package.rhom", "package(\n    name: \"orbit\",\n    version: \"0.1.0\",\n    main: \"orbit.rhom\",\n    needs: [\"../shapes\"])\n"),
-            ("orbit/orbit.rhom", "import shapes\nimport shapes.mesh\nimport shapes.solids.cube as c\nimport helper\nfn main() { (shapes.describe(), mesh.corners(), c.side(), helper.help()) }\n"),
-            ("orbit/helper.rhom", "pub fn help() { \"helped\" }\n"),
+            ("shapes/package.mira", "package(name: \"shapes\", version: \"0.2.0\", main: \"src/shapes.mira\")\n"),
+            ("shapes/src/shapes.mira", "import mesh\nimport solids.cube\npub fn describe() { (mesh.corners(), cube.side()) }\n"),
+            ("shapes/src/mesh.mira", "pub fn corners() { 8 }\n"),
+            ("shapes/src/solids/cube.mira", "import mesh\npub fn side() { mesh.corners() / 4 }\n"),
+            ("orbit/package.mira", "package(\n    name: \"orbit\",\n    version: \"0.1.0\",\n    main: \"orbit.mira\",\n    needs: [\"../shapes\"])\n"),
+            ("orbit/orbit.mira", "import shapes\nimport shapes.mesh\nimport shapes.solids.cube as c\nimport helper\nfn main() { (shapes.describe(), mesh.corners(), c.side(), helper.help()) }\n"),
+            ("orbit/helper.mira", "pub fn help() { \"helped\" }\n"),
             // Not a module of `orbit`: a package's own files are not seen from outside it.
-            ("orbit/mesh.rhom", "pub fn corners() { 3 }\n"),
+            ("orbit/mesh.mira", "pub fn corners() { 3 }\n"),
         ];
         let files = Files::new("packages", shapes);
         // The directory of a package runs its main file; so does a file inside it.
-        for start in ["orbit", "orbit/orbit.rhom", "orbit/package.rhom"] {
+        for start in ["orbit", "orbit/orbit.mira", "orbit/package.mira"] {
             let (_turn, image) = image();
             let module = image.load_program(&files.0.join(start)).unwrap_or_else(|d| panic!("{}", image.render(&d)));
             assert_eq!(module, "orbit");
@@ -3114,26 +3114,26 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         // What a package file can get wrong: the message and the hint.
         let wrong = |manifest: &str| {
             let (_turn, image) = image();
-            files.write("orbit/package.rhom", manifest);
+            files.write("orbit/package.mira", manifest);
             let d = image.load_program(&files.0.join("orbit")).expect_err("the package file should fail");
             let text = format!("{} / {}", d.msg, d.hint.unwrap_or_default());
             text.replace(&files.0.canonicalize().unwrap().display().to_string(), "DIR")
         };
-        assert_eq!(wrong("package(name: \"orbit\", needs: [\"sdl3\"])"), "no package called `sdl3` comes with Rhom / did you mean \"sdl\"?");
-        assert_eq!(wrong("package(name: \"orbit\", needs: [\"../nowhere\"])"), "there is no package in DIR/orbit/../nowhere / a package is a directory with a file package.rhom; the path is taken from the directory of this file");
+        assert_eq!(wrong("package(name: \"orbit\", needs: [\"sdl3\"])"), "no package called `sdl3` comes with Mira / did you mean \"sdl\"?");
+        assert_eq!(wrong("package(name: \"orbit\", needs: [\"../nowhere\"])"), "there is no package in DIR/orbit/../nowhere / a package is a directory with a file package.mira; the path is taken from the directory of this file");
         assert_eq!(wrong("package(name: \"orbit\", needz: [])"), "a package has no part called `needz` / did you mean `needs`?");
         assert_eq!(wrong("package(version: \"1\")"), "the package has no name / add `name: \"...\"`; other packages import it by that name");
         assert_eq!(wrong("package(name: \"my orbit\")"), "\"my orbit\" cannot be the name of a package / a package is imported by its name, so the name is letters, digits and `_`, and does not start with a digit");
-        assert_eq!(wrong("let x = 1"), "a package file holds one `package(...)` and nothing else / a package file looks like this: `package(name: \"orbit\", version: \"0.1.0\", main: \"orbit.rhom\", needs: [\"sdl\"])`");
-        assert_eq!(wrong("package(name: \"orbit\", main: \"other.rhom\")"), "the package `orbit` has no file DIR/orbit/other.rhom / `main` names the file that `import` loads, from the directory of the package file; without it the file is the package's name with `.rhom`");
+        assert_eq!(wrong("let x = 1"), "a package file holds one `package(...)` and nothing else / a package file looks like this: `package(name: \"orbit\", version: \"0.1.0\", main: \"orbit.mira\", needs: [\"sdl\"])`");
+        assert_eq!(wrong("package(name: \"orbit\", main: \"other.mira\")"), "the package `orbit` has no file DIR/orbit/other.mira / `main` names the file that `import` loads, from the directory of the package file; without it the file is the package's name with `.mira`");
         assert_eq!(wrong("package(name: \"orbit\", needs: \"sdl\")"), "`needs` of a package must be a list in square brackets / as in `needs: [\"sdl\", \"../shapes\"]`");
-        assert_eq!(wrong("package(name: \"shapes\", main: \"orbit.rhom\", needs: [\"../shapes\"])"), "two packages are called `shapes`: DIR/orbit and DIR/shapes / a package is imported by its name, so each needs its own");
+        assert_eq!(wrong("package(name: \"shapes\", main: \"orbit.mira\", needs: [\"../shapes\"])"), "two packages are called `shapes`: DIR/orbit and DIR/shapes / a package is imported by its name, so each needs its own");
         // A program with a package file uses what the file says it needs.
         let (_turn, image) = image();
-        files.write("orbit/package.rhom", "package(name: \"orbit\")");
-        files.write("orbit/orbit.rhom", "import sdl\n");
+        files.write("orbit/package.mira", "package(name: \"orbit\")");
+        files.write("orbit/orbit.mira", "import sdl\n");
         let d = image.load_program(&files.0.join("orbit")).expect_err("sdl is not among the needs");
-        assert_eq!((d.msg.as_str(), d.hint.as_deref()), ("there is no module `sdl`", Some("`sdl` is a package that comes with Rhom: add \"sdl\" to `needs` in package.rhom")));
+        assert_eq!((d.msg.as_str(), d.hint.as_deref()), ("there is no module `sdl`", Some("`sdl` is a package that comes with Mira: add \"sdl\" to `needs` in package.mira")));
         assert_eq!(package::bundled_names(), ["gltf", "gpu", "math", "screen", "sdl", "wgpu"]);
     }
 
@@ -3200,7 +3200,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
             ("quat_to_axis_angle", "math.quat_to_axis_angle(q)"),
             ("quat_from_rotation_arc", "math.quat_from_rotation_arc(vec3(1, 0, 0), axis)"),
             ("decompose", "math.to_scale_rotation_translation(a)"),
-            // Rhom's own functions, which need no import, follow the same rules.
+            // Mira's own functions, which need no import, follow the same rules.
             ("from_translation", "translate(t)"),
             ("from_scale", "scale(s)"),
             ("from_axis_angle", "rotate(0.7, axis)"),
@@ -3214,7 +3214,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         for (name, src) in cases {
             let want = glam.get(name).unwrap_or_else(|| panic!("glam.txt has no line `{name}`"));
             let got = numbers(&ok(src));
-            assert!(want.len() == got.len() && want.iter().zip(&got).all(|(a, b)| (a - b).abs() < 2e-4), "`{src}` is not glam's `{name}`\n  glam: {want:?}\n  rhom: {got:?}");
+            assert!(want.len() == got.len() && want.iter().zip(&got).all(|(a, b)| (a - b).abs() < 2e-4), "`{src}` is not glam's `{name}`\n  glam: {want:?}\n  mira: {got:?}");
             tried.insert(name);
         }
         assert_eq!(tried.len(), glam.len(), "every line of glam.txt has a case here");
@@ -3243,7 +3243,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
 
     impl Files {
         fn new(name: &str, files: &[(&str, &str)]) -> Files {
-            let dir = std::env::temp_dir().join(format!("rhom-test-{name}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("mira-test-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             let made = Files(dir);
             for (path, text) in files {
@@ -3271,10 +3271,10 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn modules_and_imports() {
         let (_turn, image) = image();
         let files = Files::new("modules", &[
-            ("scene/geometry.rhom", GEOMETRY),
-            ("app.rhom", "import scene.geometry as geo\nimport scene.geometry { Vec2, size }\nfn far(v: Vec2) -> bool { size(v) > 10 }\nfn main() {\n let v = Vec2(3, 4) + geo.origin\n geo.bump()\n (v, v.size(), geo.size(v), far(v), geo.count)\n}\n"),
+            ("scene/geometry.mira", GEOMETRY),
+            ("app.mira", "import scene.geometry as geo\nimport scene.geometry { Vec2, size }\nfn far(v: Vec2) -> bool { size(v) > 10 }\nfn main() {\n let v = Vec2(3, 4) + geo.origin\n geo.bump()\n (v, v.size(), geo.size(v), far(v), geo.count)\n}\n"),
         ]);
-        let module = image.load_program(&files.0.join("app.rhom")).unwrap();
+        let module = image.load_program(&files.0.join("app.mira")).unwrap();
         assert_eq!(module, "app");
         let ok = |src: &str, module: &str| match image.eval_in(src, "t", module) {
             Ok(text) => text.unwrap_or_default(),
@@ -3310,46 +3310,46 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn reloading_a_module_keeps_its_state() {
         let (_turn, image) = image();
-        let files = Files::new("reload", &[("scene/geometry.rhom", GEOMETRY), ("app.rhom", "import scene.geometry as geo\n")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("reload", &[("scene/geometry.mira", GEOMETRY), ("app.mira", "import scene.geometry as geo\n")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         let ok = |src: &str| match image.eval_in(src, "t", "app") {
             Ok(text) => text.unwrap_or_default(),
             Err(d) => format!("error: {}", d.msg),
         };
         assert_eq!(ok("fn twice() { geo.bump()\n geo.bump()\n geo.count }\ntwice()"), "2");
         // The file changes: `bump` counts in tens, `origin` moves, `size` is gone.
-        files.write("scene/geometry.rhom", "pub struct Vec2 { x: float, y: float }\npub let origin = Vec2(1, 1)\npub var count = 0\npub fn bump() { count = count + 10 }\n");
+        files.write("scene/geometry.mira", "pub struct Vec2 { x: float, y: float }\npub let origin = Vec2(1, 1)\npub var count = 0\npub fn bump() { count = count + 10 }\n");
         assert_eq!(ok("reload scene.geometry\n(twice(), geo.origin)"), "(22, Vec2(1.0, 1.0))");
         assert_eq!(ok("geo.size(geo.origin)"), "error: the module `scene.geometry` has no name `size`");
         // `reset` runs the initialisers of the module's `var`s.
         assert_eq!(ok("reset scene.geometry\ngeo.count"), "0");
         // A file with a mistake is reported where the mistake is, and the image is as it was.
-        files.write("scene/geometry.rhom", "pub var count = 0\npub fn bump() { count = count +  }\n");
+        files.write("scene/geometry.mira", "pub var count = 0\npub fn bump() { count = count +  }\n");
         let d = image.eval_in("reload scene.geometry", "t", "app").unwrap_err();
-        assert!(image.render(&d).contains("geometry.rhom:2:34"), "{}", image.render(&d));
+        assert!(image.render(&d).contains("geometry.mira:2:34"), "{}", image.render(&d));
         assert_eq!(ok("twice()"), "20");
     }
 
     #[test]
     fn reports_for_modules() {
         let (_turn, image) = image();
-        let files = Files::new("reports", &[("scene/geometry.rhom", GEOMETRY), ("broken.rhom", "pub fn f() { 1 +* 2 }\n"), ("app.rhom", "")]);
-        image.load_program(&files.0.join("app.rhom")).unwrap();
+        let files = Files::new("reports", &[("scene/geometry.mira", GEOMETRY), ("broken.mira", "pub fn f() { 1 +* 2 }\n"), ("app.mira", "")]);
+        image.load_program(&files.0.join("app.mira")).unwrap();
         let mut wrong = Vec::new();
         for (src, expected) in [
-            ("import scene.geometri", "error: there is no module `scene.geometri`\n  at test.rhom:1:1\n  1 | import scene.geometri\n    | ^\n  hint: a module is a file: `scene.geometri` would be the file scene/geometri.rhom, next to the program or in a package that it needs"),
-            ("import scene.geometry { Vec3 }", "error: the module `scene.geometry` has no name `Vec3`\n  at test.rhom:1:25\n  1 | import scene.geometry { Vec3 }\n    |                         ^\n  hint: did you mean `Vec2`?"),
-            ("import scene.geometry { secret }", "error: `secret` is private to the module `scene.geometry`\n  at test.rhom:1:25\n  1 | import scene.geometry { secret }\n    |                         ^\n  hint: to use it from other modules, write `pub` before its definition in `scene.geometry`"),
-            ("import std.image", "error: the standard library module `std.image` is not part of Rhom yet\n  at test.rhom:1:1\n  1 | import std.image\n    | ^"),
-            ("import scene.geometry as geo\ngeo.sise(1)", "error: the module `scene.geometry` has no name `sise`\n  at test.rhom:2:4\n  2 | geo.sise(1)\n    |    ^\n  hint: did you mean `size`?"),
-            ("fn f(v: geo.Vec3) { v }", "error: the module `scene.geometry` has no name `Vec3`\n  at test.rhom:1:6\n  1 | fn f(v: geo.Vec3) { v }\n    |      ^\n  hint: did you mean `Vec2`?"),
-            ("fn f(v: shapes.Vec2) { v }", "error: `shapes` is not a module imported here\n  at test.rhom:1:6\n  1 | fn f(v: shapes.Vec2) { v }\n    |      ^\n  hint: import the module at the top of the file; then `shapes.Vec2` names its type"),
-            ("let size = 1\nimport scene.geometry { size }", "error: this module already defines `size`\n  at test.rhom:2:25\n  2 | import scene.geometry { size }\n    |                         ^\n  hint: import `scene.geometry` without the braces and write `geometry.size`"),
-            ("fn f() {\n    import scene.geometry\n}", "error: an `import` can only be at the top level of a file, not inside a function or a block\n  at test.rhom:2:5\n  2 |     import scene.geometry\n    |     ^\n  hint: put the imports at the top of the file"),
-            ("pub 3", "error: expected `fn`, `macro`, `struct`, `enum`, `let`, `var` or `extern fn`, found `3`\n  at test.rhom:1:5\n  1 | pub 3\n    |     ^\n  hint: `pub` goes before a definition, to let other modules use it: `pub fn area(r) { ... }`"),
-            ("reload nowhere", "error: the module `nowhere` was not loaded from a file, so it cannot be reloaded\n  at test.rhom:1:1\n  1 | reload nowhere\n    | ^"),
+            ("import scene.geometri", "error: there is no module `scene.geometri`\n  at test.mira:1:1\n  1 | import scene.geometri\n    | ^\n  hint: a module is a file: `scene.geometri` would be the file scene/geometri.mira, next to the program or in a package that it needs"),
+            ("import scene.geometry { Vec3 }", "error: the module `scene.geometry` has no name `Vec3`\n  at test.mira:1:25\n  1 | import scene.geometry { Vec3 }\n    |                         ^\n  hint: did you mean `Vec2`?"),
+            ("import scene.geometry { secret }", "error: `secret` is private to the module `scene.geometry`\n  at test.mira:1:25\n  1 | import scene.geometry { secret }\n    |                         ^\n  hint: to use it from other modules, write `pub` before its definition in `scene.geometry`"),
+            ("import std.image", "error: the standard library module `std.image` is not part of Mira yet\n  at test.mira:1:1\n  1 | import std.image\n    | ^"),
+            ("import scene.geometry as geo\ngeo.sise(1)", "error: the module `scene.geometry` has no name `sise`\n  at test.mira:2:4\n  2 | geo.sise(1)\n    |    ^\n  hint: did you mean `size`?"),
+            ("fn f(v: geo.Vec3) { v }", "error: the module `scene.geometry` has no name `Vec3`\n  at test.mira:1:6\n  1 | fn f(v: geo.Vec3) { v }\n    |      ^\n  hint: did you mean `Vec2`?"),
+            ("fn f(v: shapes.Vec2) { v }", "error: `shapes` is not a module imported here\n  at test.mira:1:6\n  1 | fn f(v: shapes.Vec2) { v }\n    |      ^\n  hint: import the module at the top of the file; then `shapes.Vec2` names its type"),
+            ("let size = 1\nimport scene.geometry { size }", "error: this module already defines `size`\n  at test.mira:2:25\n  2 | import scene.geometry { size }\n    |                         ^\n  hint: import `scene.geometry` without the braces and write `geometry.size`"),
+            ("fn f() {\n    import scene.geometry\n}", "error: an `import` can only be at the top level of a file, not inside a function or a block\n  at test.mira:2:5\n  2 |     import scene.geometry\n    |     ^\n  hint: put the imports at the top of the file"),
+            ("pub 3", "error: expected `fn`, `macro`, `struct`, `enum`, `let`, `var` or `extern fn`, found `3`\n  at test.mira:1:5\n  1 | pub 3\n    |     ^\n  hint: `pub` goes before a definition, to let other modules use it: `pub fn area(r) { ... }`"),
+            ("reload nowhere", "error: the module `nowhere` was not loaded from a file, so it cannot be reloaded\n  at test.mira:1:1\n  1 | reload nowhere\n    | ^"),
         ] {
-            let actual = match image.eval_in(src, "test.rhom", "app") {
+            let actual = match image.eval_in(src, "test.mira", "app") {
                 Ok(_) => "no error".to_string(),
                 Err(d) => image.render(&d),
             };
@@ -3358,8 +3358,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
             }
         }
         // An error in an imported file is reported in that file.
-        let d = image.eval_in("import broken", "test.rhom", "app").unwrap_err();
-        assert!(image.render(&d).contains("broken.rhom:1:17"), "{}", image.render(&d));
+        let d = image.eval_in("import broken", "test.mira", "app").unwrap_err();
+        assert!(image.render(&d).contains("broken.mira:1:17"), "{}", image.render(&d));
         assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
     }
 
@@ -3409,7 +3409,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(ok("fn sum(a: [float]) -> float {\n var t: float = 0\n for x in a { t = t + x }\n for i in 0..a.len { t = t + a[i] }\n for i in 10..=0 step -5 { t = t + i }\n t\n}\n(sum(a), sum([1, 2.5]))"), "(53.0, 22.0)");
         assert_eq!(ok("fn total(a) {\n var t: any = 0\n for x in a { t = t + x }\n t\n}\n(total(a), total([1, 2, 3]))"), "(19.0, 6)");
         // Without `any`, `t` is an int from its first value, and a float in the array is an error that says so.
-        let wrong = image.render(&image.eval("fn total_int(a) {\n var t = 0\n for x in a { t = t + x }\n t\n}\ntotal_int([1, 2.5])", "test.rhom").expect_err("a float does not fit `t`"));
+        let wrong = image.render(&image.eval("fn total_int(a) {\n var t = 0\n for x in a { t = t + x }\n t\n}\ntotal_int([1, 2.5])", "test.mira").expect_err("a float does not fit `t`"));
         assert!(wrong.contains("`t` must be an int, but this is a float") && wrong.contains("start it as a float, as in `var t = 0.0`"), "{wrong}");
         assert_eq!(ok("(a.pop(), a.remove(0), a)"), "(4.0, 10.0, [2.0, 3.0])");
         assert_eq!(ok("a.insert(1, 9)\na.insert(3, 8)\n(a, reverse(a), copy(a) == a)"), "([2.0, 9.0, 3.0, 8.0], [8.0, 3.0, 9.0, 2.0], true)");
@@ -3451,62 +3451,62 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_for_vectors_arrays_and_images() {
         let mut wrong = Vec::new();
         for (src, expected) in [
-            ("vec3(1, 2)", "error: `vec3` needs 3 numbers, or one number for every part, but it was given 2\n  at test.rhom:1:1\n  1 | vec3(1, 2)\n    | ^\n  hint: for example `vec3(1, 2, 3)` or `vec3(0)`; a vector counts for as many numbers as it has parts"),
-            ("vec3(1, \"two\", 3)", "error: `vec3` is made from numbers and vectors, but it was given a str\n  at test.rhom:1:1\n  1 | vec3(1, \"two\", 3)\n    | ^\n  hint: to read a number from text use `float(...)`"),
-            ("fn f(v: vec3) -> vec3 { v + vec2(1, 2) }", "error: `+` is not defined for a vec3 and a vec2\n  at test.rhom:1:27\n  1 | fn f(v: vec3) -> vec3 { v + vec2(1, 2) }\n    |                           ^\n  hint: the two vectors must have the same number of parts"),
-            ("fn f(a, b) { a + b }\nf(vec3(1), vec2(1))", "error: `+` is not defined for a vec3 and a vec2\n  at test.rhom:1:16\n  1 | fn f(a, b) { a + b }\n    |                ^\n  hint: the two vectors must have the same number of parts\n  backtrace:\n    [0] f          at test.rhom:1:16\n    [1] top level  at test.rhom:2:1"),
-            ("fn f(v: vec3, m: mat4) -> vec3 { v * m }", "error: `*` is not defined for a vec3 and a mat4\n  at test.rhom:1:36\n  1 | fn f(v: vec3, m: mat4) -> vec3 { v * m }\n    |                                    ^\n  hint: write the matrix on the left: `m * v`"),
-            ("vec3(1) < vec3(2)", "error: `<` is not defined for two vec3s\n  at test.rhom:1:9\n  1 | vec3(1) < vec3(2)\n    |         ^\n  hint: vectors have no order; compare their lengths, or one part: `a.x < b.x`"),
-            ("let v = vec3(1)\nv.w", "error: a vec3 has no part `w`\n  at test.rhom:2:2\n  2 | v.w\n    |  ^\n  hint: its parts are x, y, z (or rgb), and they can be combined, as in `.xy`"),
-            ("fn f(v: vec2) -> float { v.z }", "error: a vec2 has no part `z`\n  at test.rhom:1:27\n  1 | fn f(v: vec2) -> float { v.z }\n    |                           ^\n  hint: its parts are x, y (or rg), and they can be combined, as in `.xy`"),
-            ("var v: vec3 = vec3(1)\nv.xx = vec2(1)", "error: `xx` names a part twice, so it cannot be assigned\n  at test.rhom:2:2\n  2 | v.xx = vec2(1)\n    |  ^\n  hint: name each part once, as in `.xy`"),
-            ("var v: vec3 = vec3(1)\nv.xy = 3", "error: `.xy` must be given a vec2, but this is an int\n  at test.rhom:2:2\n  2 | v.xy = 3\n    |  ^\n  hint: the value on the right must have as many parts as are named"),
-            ("let v = vec3(1)\nv.x = 2", "error: `v` was declared with `let`, so its value cannot be changed\n  at test.rhom:2:1\n  2 | v.x = 2\n    | ^\n  hint: declare it with `var v = ...` if it needs to change"),
-            ("var v = vec3(1)\nv[0] = 2", "error: a part of a vec3 cannot be assigned by index here\n  at test.rhom:2:1\n  2 | v[0] = 2\n    | ^\n  hint: assign by name, as in `v.x = 1.0`, or give the variable its type (`var v: vec3 = ...`) so that the compiler knows it is not an array"),
-            ("fn f(v: vec3, i: int) -> float { v[i] }\nf(vec3(1), 3)", "error: index 3 is out of range for a vector of length 3\n  at test.rhom:1:34\n  1 | fn f(v: vec3, i: int) -> float { v[i] }\n    |                                  ^\n  hint: the indices of this vector go from 0 to 2\n  backtrace:\n    [0] f          at test.rhom:1:34\n    [1] top level  at test.rhom:2:1"),
-            ("fn f(v: vec3) -> float { length(v) }\nf(3)", "error: argument 1 of `f` must be a vec3, but this is an int\n  at test.rhom:2:3\n  2 | f(3)\n    |   ^\n  hint: make one with `vec3(...)`; `vec3(k)` gives every part the value k"),
-            ("fn f(v: vec3) -> float { v }", "error: the result of `f` must be a float, but this is a vec3\n  at test.rhom:1:24\n  1 | fn f(v: vec3) -> float { v }\n    |                        ^\n  hint: take one part of the vector, as in `v.x`, or its `length(v)`"),
-            ("dot(vec3(1), vec2(1))", "error: `dot` needs two vectors of one size, but it was given a vec3 and a vec2\n  at test.rhom:1:1\n  1 | dot(vec3(1), vec2(1))\n    | ^"),
-            ("normalize(5)", "error: `normalize` needs a vector, but it was given an int\n  at test.rhom:1:1\n  1 | normalize(5)\n    | ^\n  hint: make a vector with `vec3(x, y, z)`"),
-            ("cross(vec2(1), vec2(2))", "error: `cross` needs a vec3 as argument 1, but it was given a vec2\n  at test.rhom:1:1\n  1 | cross(vec2(1), vec2(2))\n    | ^"),
-            ("inverse(mat2(1, 2, 2, 4))", "error: this matrix has no inverse\n  at test.rhom:1:1\n  1 | inverse(mat2(1, 2, 2, 4))\n    | ^\n  hint: its determinant is 0: it flattens space, so what it does cannot be undone"),
-            ("mat3(1, 2, 3)", "error: `mat3` needs 9 numbers, column after column, but it was given 3\n  at test.rhom:1:1\n  1 | mat3(1, 2, 3)\n    | ^\n  hint: `mat3()` is the identity; `mat3(a, b, ...)` takes 3 vec3 columns or 9 numbers"),
-            ("let a = [1, 2, 3]\na[3]", "error: index 3 is out of range for an array of length 3\n  at test.rhom:2:1\n  2 | a[3]\n    | ^\n  hint: the indices of this array go from 0 to 2"),
-            ("fn f(a: [float], i: int) -> float { a[i] }\nf([1.0, 2.0], -1)", "error: index -1 is out of range for an array of length 2\n  at test.rhom:1:37\n  1 | fn f(a: [float], i: int) -> float { a[i] }\n    |                                     ^\n  hint: the indices of this array go from 0 to 1\n  backtrace:\n    [0] f          at test.rhom:1:37\n    [1] top level  at test.rhom:2:1"),
-            ("fn f(a: [float]) { a[5] = 1 }\nf([float]())", "error: index 5 is out of range for an array of length 0\n  at test.rhom:1:20\n  1 | fn f(a: [float]) { a[5] = 1 }\n    |                    ^\n  hint: the array is empty\n  backtrace:\n    [0] f          at test.rhom:1:20\n    [1] top level  at test.rhom:2:1"),
-            ("let a = [1, 2, 3]\na[1.5]", "error: an index must be an int, but this is a float\n  at test.rhom:2:1\n  2 | a[1.5]\n    | ^\n  hint: `int(...)` drops the part after the point"),
-            ("let a = [1, 2, 3]\na.push(\"four\")", "error: an element of an [int] array must be an int, but this is a str\n  at test.rhom:2:2\n  2 | a.push(\"four\")\n    |  ^\n  hint: this array holds only int values; an array made with `[any]()` can hold values of any type"),
-            ("fn f(a: [float]) { a }\nf([1, \"two\"])", "error: argument 1 of `f` must be a [float] array, but this is an [any] array\n  at test.rhom:2:3\n  2 | f([1, \"two\"])\n    |   ^\n  hint: this array can hold values of any type; make it with `[float]()` and `push`, or `[float](n, value)`, so that it holds only float values"),
-            ("fn f(a: [float]) { a }\nfn g(x) { f([x, 1]) }\ng(none)", "error: argument 1 of `f` must be a [float] array, but this is an [any] array\n  at test.rhom:2:13\n  2 | fn g(x) { f([x, 1]) }\n    |             ^\n  note: `f` is defined as `fn f(a: [float])`\n  hint: this array can hold values of any type; make it with `[float]()` and `push`, or `[float](n, value)`, so that it holds only float values\n  backtrace:\n    [0] g          at test.rhom:2:13\n    [1] top level  at test.rhom:3:1"),
-            ("fn f(a: [float]) { a.push(\"x\") }\nf([1.0])", "error: an element of a [float] array must be a float, but this is a str\n  at test.rhom:1:21\n  1 | fn f(a: [float]) { a.push(\"x\") }\n    |                     ^\n  hint: this array holds only float values; an array made with `[any]()` can hold values of any type\n  backtrace:\n    [0] f          at test.rhom:1:21\n    [1] top level  at test.rhom:2:1"),
-            ("fn f(a: [int]) -> int { a[0] }\nf([1.5])", "error: argument 1 of `f` must be an [int] array, but this is a [float] array\n  at test.rhom:2:3\n  2 | f([1.5])\n    |   ^\n  hint: the two arrays hold different types of element"),
-            ("let a = [1, 2]\na.length", "error: an array has no `length`\n  at test.rhom:2:2\n  2 | a.length\n    |  ^\n  hint: an array has `.len`; to call a function `length` on it, add the brackets: `.length()`"),
-            ("length([1, 2])", "error: `length` is the length of a vector; an array has `.len`\n  at test.rhom:1:1\n  1 | length([1, 2])\n    | ^\n  hint: write `a.len` for the number of elements"),
-            ("[1, 2] + [3]", "error: `+` is not defined for two arrays\n  at test.rhom:1:8\n  1 | [1, 2] + [3]\n    |        ^\n  hint: arithmetic does not work on a whole array; go through it with `for`, or use `map`"),
-            ("[1, 2] ++ 3", "error: `++` is not defined for an [int] array and an int\n  at test.rhom:1:8\n  1 | [1, 2] ++ 3\n    |        ^\n  hint: `++` joins two arrays; to add one value to an array use `push(array, value)`"),
-            ("[].pop()", "error: `pop` takes the last element of an array, but this array is empty\n  at test.rhom:1:3\n  1 | [].pop()\n    |   ^\n  hint: check `a.len > 0` first"),
-            ("[float](-1, 0.0)", "error: the length of an array must be an int that is not negative, but this is -1\n  at test.rhom:1:1\n  1 | [float](-1, 0.0)\n    | ^"),
-            ("struct P { x: float }\n[P](3)", "error: a P has no value to start from\n  at test.rhom:2:1\n  2 | [P](3)\n    | ^\n  hint: give the value that every element starts with: `[P](n, value)`"),
-            ("[float](1, 2, 3)", "error: an array is made with a length and a value for every element, but this gives 3 values\n  at test.rhom:1:1\n  1 | [float](1, 2, 3)\n    | ^\n  hint: write `[float](n, value)`, or `[float]()` for an empty array"),
-            ("[number](3)", "error: `number` is not a type that Rhom has\n  at test.rhom:1:2\n  1 | [number](3)\n    |  ^\n  hint: did you mean `int`? The types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define"),
-            ("for x in 5 { print(x) }", "error: `for` goes through an array, a str or a range, but this is an int\n  at test.rhom:1:10\n  1 | for x in 5 { print(x) }\n    |          ^\n  hint: to count, use a range: `for i in 0..n { ... }`"),
-            ("fn f(n: float) { for i in n { print(i) } }", "error: `for` goes through an array, a str or a range, but this is a float\n  at test.rhom:1:27\n  1 | fn f(n: float) { for i in n { print(i) } }\n    |                           ^\n  hint: use an array, or a range such as `0..n`"),
-            ("for i in 0..2.5 { print(i) }", "error: the end of a range must be an int, but this is a float\n  at test.rhom:1:13\n  1 | for i in 0..2.5 { print(i) }\n    |             ^\n  hint: a float is not turned into an int automatically; `int(...)` drops the part after the point"),
-            ("for i in 0..10 step 0 { print(i) }", "error: the step of a range cannot be 0\n  at test.rhom:1:21\n  1 | for i in 0..10 step 0 { print(i) }\n    |                     ^\n  hint: the loop would never end; use a step such as 1 or -1"),
-            ("for x in [1, 2] step 2 { print(x) }", "error: `step` goes with a range\n  at test.rhom:1:22\n  1 | for x in [1, 2] step 2 { print(x) }\n    |                      ^\n  hint: write `for i in 0..n step 2 { ... }`"),
-            ("let r = 0..5", "error: a range can only be what a `for` loop goes through\n  at test.rhom:1:10\n  1 | let r = 0..5\n    |          ^\n  hint: write `for i in 0..n { ... }`; a range cannot be stored or passed yet"),
-            ("map([1, 2], 3)", "error: `map` needs a function to apply, but it was given an int\n  at test.rhom:1:1\n  1 | map([1, 2], 3)\n    | ^"),
-            ("filter([1, 2], fn(x) { x })", "error: the function given to `filter` must answer true or false, but it gave an int\n  at test.rhom:1:1\n  1 | filter([1, 2], fn(x) { x })\n    | ^"),
-            ("map([1, 2], fn(x) { x + \"a\" })", "error: `+` is not defined for an int and a str\n  at test.rhom:1:23\n  1 | map([1, 2], fn(x) { x + \"a\" })\n    |                       ^\n  hint: to join text use `++`, and turn the other value into text with `str(...)`\n  backtrace:\n    [0] this function  at test.rhom:1:23\n    [1] top level      at test.rhom:1:1"),
-            ("let img = image(4, 4)\nimg[4, 0]", "error: the pixel (4, 0) is outside this image of 4 by 4\n  at test.rhom:2:1\n  2 | img[4, 0]\n    | ^\n  hint: x goes from 0 to 3 and y from 0 to 3; (0, 0) is the top left"),
-            ("fn f(img: image) { img[0, 9] = vec3(1) }\nf(image(2, 2))", "error: the pixel (0, 9) is outside this image of 2 by 2\n  at test.rhom:1:20\n  1 | fn f(img: image) { img[0, 9] = vec3(1) }\n    |                    ^\n  hint: x goes from 0 to 1 and y from 0 to 1; (0, 0) is the top left\n  backtrace:\n    [0] f          at test.rhom:1:20\n    [1] top level  at test.rhom:2:1"),
-            ("let img = image(4, 4)\nimg[0, 0] = 1", "error: a pixel must be a vec3 or a vec4, but this is an int\n  at test.rhom:2:1\n  2 | img[0, 0] = 1\n    | ^\n  hint: a colour is `vec3(red, green, blue)` with parts from 0 to 1"),
-            ("let img = image(4, 4)\nimg[0]", "error: an image is indexed with two indices, x and y, but this gives 1\n  at test.rhom:2:1\n  2 | img[0]\n    | ^"),
-            ("image(0, 10)", "error: the width and height of an image must be ints from 1 to 32768, but this is 0\n  at test.rhom:1:1\n  1 | image(0, 10)\n    | ^"),
-            ("image(2, 2).save(\"picture.jpg\")", "error: `save` writes .png and .ppm files, but the name is \"picture.jpg\"\n  at test.rhom:1:12\n  1 | image(2, 2).save(\"picture.jpg\")\n    |            ^\n  hint: end the name with `.png`"),
-            ("image(2, 2).size", "error: an image has no `size`\n  at test.rhom:1:12\n  1 | image(2, 2).size\n    |            ^\n  hint: an image has `.width` and `.height`; to call a function `size` on it, add the brackets: `.size()`"),
-            ("fn f(p: vec) { p }", "error: `vec` is not a type that Rhom has\n  at test.rhom:1:6\n  1 | fn f(p: vec) { p }\n    |      ^\n  hint: did you mean `vec3`? The types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define"),
-            ("3[0]", "error: this is an int, which cannot be indexed\n  at test.rhom:1:1\n  1 | 3[0]\n    | ^\n  hint: arrays, strs, maps, vectors, matrices and images can be indexed"),
+            ("vec3(1, 2)", "error: `vec3` needs 3 numbers, or one number for every part, but it was given 2\n  at test.mira:1:1\n  1 | vec3(1, 2)\n    | ^\n  hint: for example `vec3(1, 2, 3)` or `vec3(0)`; a vector counts for as many numbers as it has parts"),
+            ("vec3(1, \"two\", 3)", "error: `vec3` is made from numbers and vectors, but it was given a str\n  at test.mira:1:1\n  1 | vec3(1, \"two\", 3)\n    | ^\n  hint: to read a number from text use `float(...)`"),
+            ("fn f(v: vec3) -> vec3 { v + vec2(1, 2) }", "error: `+` is not defined for a vec3 and a vec2\n  at test.mira:1:27\n  1 | fn f(v: vec3) -> vec3 { v + vec2(1, 2) }\n    |                           ^\n  hint: the two vectors must have the same number of parts"),
+            ("fn f(a, b) { a + b }\nf(vec3(1), vec2(1))", "error: `+` is not defined for a vec3 and a vec2\n  at test.mira:1:16\n  1 | fn f(a, b) { a + b }\n    |                ^\n  hint: the two vectors must have the same number of parts\n  backtrace:\n    [0] f          at test.mira:1:16\n    [1] top level  at test.mira:2:1"),
+            ("fn f(v: vec3, m: mat4) -> vec3 { v * m }", "error: `*` is not defined for a vec3 and a mat4\n  at test.mira:1:36\n  1 | fn f(v: vec3, m: mat4) -> vec3 { v * m }\n    |                                    ^\n  hint: write the matrix on the left: `m * v`"),
+            ("vec3(1) < vec3(2)", "error: `<` is not defined for two vec3s\n  at test.mira:1:9\n  1 | vec3(1) < vec3(2)\n    |         ^\n  hint: vectors have no order; compare their lengths, or one part: `a.x < b.x`"),
+            ("let v = vec3(1)\nv.w", "error: a vec3 has no part `w`\n  at test.mira:2:2\n  2 | v.w\n    |  ^\n  hint: its parts are x, y, z (or rgb), and they can be combined, as in `.xy`"),
+            ("fn f(v: vec2) -> float { v.z }", "error: a vec2 has no part `z`\n  at test.mira:1:27\n  1 | fn f(v: vec2) -> float { v.z }\n    |                           ^\n  hint: its parts are x, y (or rg), and they can be combined, as in `.xy`"),
+            ("var v: vec3 = vec3(1)\nv.xx = vec2(1)", "error: `xx` names a part twice, so it cannot be assigned\n  at test.mira:2:2\n  2 | v.xx = vec2(1)\n    |  ^\n  hint: name each part once, as in `.xy`"),
+            ("var v: vec3 = vec3(1)\nv.xy = 3", "error: `.xy` must be given a vec2, but this is an int\n  at test.mira:2:2\n  2 | v.xy = 3\n    |  ^\n  hint: the value on the right must have as many parts as are named"),
+            ("let v = vec3(1)\nv.x = 2", "error: `v` was declared with `let`, so its value cannot be changed\n  at test.mira:2:1\n  2 | v.x = 2\n    | ^\n  hint: declare it with `var v = ...` if it needs to change"),
+            ("var v = vec3(1)\nv[0] = 2", "error: a part of a vec3 cannot be assigned by index here\n  at test.mira:2:1\n  2 | v[0] = 2\n    | ^\n  hint: assign by name, as in `v.x = 1.0`, or give the variable its type (`var v: vec3 = ...`) so that the compiler knows it is not an array"),
+            ("fn f(v: vec3, i: int) -> float { v[i] }\nf(vec3(1), 3)", "error: index 3 is out of range for a vector of length 3\n  at test.mira:1:34\n  1 | fn f(v: vec3, i: int) -> float { v[i] }\n    |                                  ^\n  hint: the indices of this vector go from 0 to 2\n  backtrace:\n    [0] f          at test.mira:1:34\n    [1] top level  at test.mira:2:1"),
+            ("fn f(v: vec3) -> float { length(v) }\nf(3)", "error: argument 1 of `f` must be a vec3, but this is an int\n  at test.mira:2:3\n  2 | f(3)\n    |   ^\n  hint: make one with `vec3(...)`; `vec3(k)` gives every part the value k"),
+            ("fn f(v: vec3) -> float { v }", "error: the result of `f` must be a float, but this is a vec3\n  at test.mira:1:24\n  1 | fn f(v: vec3) -> float { v }\n    |                        ^\n  hint: take one part of the vector, as in `v.x`, or its `length(v)`"),
+            ("dot(vec3(1), vec2(1))", "error: `dot` needs two vectors of one size, but it was given a vec3 and a vec2\n  at test.mira:1:1\n  1 | dot(vec3(1), vec2(1))\n    | ^"),
+            ("normalize(5)", "error: `normalize` needs a vector, but it was given an int\n  at test.mira:1:1\n  1 | normalize(5)\n    | ^\n  hint: make a vector with `vec3(x, y, z)`"),
+            ("cross(vec2(1), vec2(2))", "error: `cross` needs a vec3 as argument 1, but it was given a vec2\n  at test.mira:1:1\n  1 | cross(vec2(1), vec2(2))\n    | ^"),
+            ("inverse(mat2(1, 2, 2, 4))", "error: this matrix has no inverse\n  at test.mira:1:1\n  1 | inverse(mat2(1, 2, 2, 4))\n    | ^\n  hint: its determinant is 0: it flattens space, so what it does cannot be undone"),
+            ("mat3(1, 2, 3)", "error: `mat3` needs 9 numbers, column after column, but it was given 3\n  at test.mira:1:1\n  1 | mat3(1, 2, 3)\n    | ^\n  hint: `mat3()` is the identity; `mat3(a, b, ...)` takes 3 vec3 columns or 9 numbers"),
+            ("let a = [1, 2, 3]\na[3]", "error: index 3 is out of range for an array of length 3\n  at test.mira:2:1\n  2 | a[3]\n    | ^\n  hint: the indices of this array go from 0 to 2"),
+            ("fn f(a: [float], i: int) -> float { a[i] }\nf([1.0, 2.0], -1)", "error: index -1 is out of range for an array of length 2\n  at test.mira:1:37\n  1 | fn f(a: [float], i: int) -> float { a[i] }\n    |                                     ^\n  hint: the indices of this array go from 0 to 1\n  backtrace:\n    [0] f          at test.mira:1:37\n    [1] top level  at test.mira:2:1"),
+            ("fn f(a: [float]) { a[5] = 1 }\nf([float]())", "error: index 5 is out of range for an array of length 0\n  at test.mira:1:20\n  1 | fn f(a: [float]) { a[5] = 1 }\n    |                    ^\n  hint: the array is empty\n  backtrace:\n    [0] f          at test.mira:1:20\n    [1] top level  at test.mira:2:1"),
+            ("let a = [1, 2, 3]\na[1.5]", "error: an index must be an int, but this is a float\n  at test.mira:2:1\n  2 | a[1.5]\n    | ^\n  hint: `int(...)` drops the part after the point"),
+            ("let a = [1, 2, 3]\na.push(\"four\")", "error: an element of an [int] array must be an int, but this is a str\n  at test.mira:2:2\n  2 | a.push(\"four\")\n    |  ^\n  hint: this array holds only int values; an array made with `[any]()` can hold values of any type"),
+            ("fn f(a: [float]) { a }\nf([1, \"two\"])", "error: argument 1 of `f` must be a [float] array, but this is an [any] array\n  at test.mira:2:3\n  2 | f([1, \"two\"])\n    |   ^\n  hint: this array can hold values of any type; make it with `[float]()` and `push`, or `[float](n, value)`, so that it holds only float values"),
+            ("fn f(a: [float]) { a }\nfn g(x) { f([x, 1]) }\ng(none)", "error: argument 1 of `f` must be a [float] array, but this is an [any] array\n  at test.mira:2:13\n  2 | fn g(x) { f([x, 1]) }\n    |             ^\n  note: `f` is defined as `fn f(a: [float])`\n  hint: this array can hold values of any type; make it with `[float]()` and `push`, or `[float](n, value)`, so that it holds only float values\n  backtrace:\n    [0] g          at test.mira:2:13\n    [1] top level  at test.mira:3:1"),
+            ("fn f(a: [float]) { a.push(\"x\") }\nf([1.0])", "error: an element of a [float] array must be a float, but this is a str\n  at test.mira:1:21\n  1 | fn f(a: [float]) { a.push(\"x\") }\n    |                     ^\n  hint: this array holds only float values; an array made with `[any]()` can hold values of any type\n  backtrace:\n    [0] f          at test.mira:1:21\n    [1] top level  at test.mira:2:1"),
+            ("fn f(a: [int]) -> int { a[0] }\nf([1.5])", "error: argument 1 of `f` must be an [int] array, but this is a [float] array\n  at test.mira:2:3\n  2 | f([1.5])\n    |   ^\n  hint: the two arrays hold different types of element"),
+            ("let a = [1, 2]\na.length", "error: an array has no `length`\n  at test.mira:2:2\n  2 | a.length\n    |  ^\n  hint: an array has `.len`; to call a function `length` on it, add the brackets: `.length()`"),
+            ("length([1, 2])", "error: `length` is the length of a vector; an array has `.len`\n  at test.mira:1:1\n  1 | length([1, 2])\n    | ^\n  hint: write `a.len` for the number of elements"),
+            ("[1, 2] + [3]", "error: `+` is not defined for two arrays\n  at test.mira:1:8\n  1 | [1, 2] + [3]\n    |        ^\n  hint: arithmetic does not work on a whole array; go through it with `for`, or use `map`"),
+            ("[1, 2] ++ 3", "error: `++` is not defined for an [int] array and an int\n  at test.mira:1:8\n  1 | [1, 2] ++ 3\n    |        ^\n  hint: `++` joins two arrays; to add one value to an array use `push(array, value)`"),
+            ("[].pop()", "error: `pop` takes the last element of an array, but this array is empty\n  at test.mira:1:3\n  1 | [].pop()\n    |   ^\n  hint: check `a.len > 0` first"),
+            ("[float](-1, 0.0)", "error: the length of an array must be an int that is not negative, but this is -1\n  at test.mira:1:1\n  1 | [float](-1, 0.0)\n    | ^"),
+            ("struct P { x: float }\n[P](3)", "error: a P has no value to start from\n  at test.mira:2:1\n  2 | [P](3)\n    | ^\n  hint: give the value that every element starts with: `[P](n, value)`"),
+            ("[float](1, 2, 3)", "error: an array is made with a length and a value for every element, but this gives 3 values\n  at test.mira:1:1\n  1 | [float](1, 2, 3)\n    | ^\n  hint: write `[float](n, value)`, or `[float]()` for an empty array"),
+            ("[number](3)", "error: `number` is not a type that Mira has\n  at test.mira:1:2\n  1 | [number](3)\n    |  ^\n  hint: did you mean `int`? The types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define"),
+            ("for x in 5 { print(x) }", "error: `for` goes through an array, a str or a range, but this is an int\n  at test.mira:1:10\n  1 | for x in 5 { print(x) }\n    |          ^\n  hint: to count, use a range: `for i in 0..n { ... }`"),
+            ("fn f(n: float) { for i in n { print(i) } }", "error: `for` goes through an array, a str or a range, but this is a float\n  at test.mira:1:27\n  1 | fn f(n: float) { for i in n { print(i) } }\n    |                           ^\n  hint: use an array, or a range such as `0..n`"),
+            ("for i in 0..2.5 { print(i) }", "error: the end of a range must be an int, but this is a float\n  at test.mira:1:13\n  1 | for i in 0..2.5 { print(i) }\n    |             ^\n  hint: a float is not turned into an int automatically; `int(...)` drops the part after the point"),
+            ("for i in 0..10 step 0 { print(i) }", "error: the step of a range cannot be 0\n  at test.mira:1:21\n  1 | for i in 0..10 step 0 { print(i) }\n    |                     ^\n  hint: the loop would never end; use a step such as 1 or -1"),
+            ("for x in [1, 2] step 2 { print(x) }", "error: `step` goes with a range\n  at test.mira:1:22\n  1 | for x in [1, 2] step 2 { print(x) }\n    |                      ^\n  hint: write `for i in 0..n step 2 { ... }`"),
+            ("let r = 0..5", "error: a range can only be what a `for` loop goes through\n  at test.mira:1:10\n  1 | let r = 0..5\n    |          ^\n  hint: write `for i in 0..n { ... }`; a range cannot be stored or passed yet"),
+            ("map([1, 2], 3)", "error: `map` needs a function to apply, but it was given an int\n  at test.mira:1:1\n  1 | map([1, 2], 3)\n    | ^"),
+            ("filter([1, 2], fn(x) { x })", "error: the function given to `filter` must answer true or false, but it gave an int\n  at test.mira:1:1\n  1 | filter([1, 2], fn(x) { x })\n    | ^"),
+            ("map([1, 2], fn(x) { x + \"a\" })", "error: `+` is not defined for an int and a str\n  at test.mira:1:23\n  1 | map([1, 2], fn(x) { x + \"a\" })\n    |                       ^\n  hint: to join text use `++`, and turn the other value into text with `str(...)`\n  backtrace:\n    [0] this function  at test.mira:1:23\n    [1] top level      at test.mira:1:1"),
+            ("let img = image(4, 4)\nimg[4, 0]", "error: the pixel (4, 0) is outside this image of 4 by 4\n  at test.mira:2:1\n  2 | img[4, 0]\n    | ^\n  hint: x goes from 0 to 3 and y from 0 to 3; (0, 0) is the top left"),
+            ("fn f(img: image) { img[0, 9] = vec3(1) }\nf(image(2, 2))", "error: the pixel (0, 9) is outside this image of 2 by 2\n  at test.mira:1:20\n  1 | fn f(img: image) { img[0, 9] = vec3(1) }\n    |                    ^\n  hint: x goes from 0 to 1 and y from 0 to 1; (0, 0) is the top left\n  backtrace:\n    [0] f          at test.mira:1:20\n    [1] top level  at test.mira:2:1"),
+            ("let img = image(4, 4)\nimg[0, 0] = 1", "error: a pixel must be a vec3 or a vec4, but this is an int\n  at test.mira:2:1\n  2 | img[0, 0] = 1\n    | ^\n  hint: a colour is `vec3(red, green, blue)` with parts from 0 to 1"),
+            ("let img = image(4, 4)\nimg[0]", "error: an image is indexed with two indices, x and y, but this gives 1\n  at test.mira:2:1\n  2 | img[0]\n    | ^"),
+            ("image(0, 10)", "error: the width and height of an image must be ints from 1 to 32768, but this is 0\n  at test.mira:1:1\n  1 | image(0, 10)\n    | ^"),
+            ("image(2, 2).save(\"picture.jpg\")", "error: `save` writes .png and .ppm files, but the name is \"picture.jpg\"\n  at test.mira:1:12\n  1 | image(2, 2).save(\"picture.jpg\")\n    |            ^\n  hint: end the name with `.png`"),
+            ("image(2, 2).size", "error: an image has no `size`\n  at test.mira:1:12\n  1 | image(2, 2).size\n    |            ^\n  hint: an image has `.width` and `.height`; to call a function `size` on it, add the brackets: `.size()`"),
+            ("fn f(p: vec) { p }", "error: `vec` is not a type that Mira has\n  at test.mira:1:6\n  1 | fn f(p: vec) { p }\n    |      ^\n  hint: did you mean `vec3`? The types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define"),
+            ("3[0]", "error: this is an int, which cannot be indexed\n  at test.mira:1:1\n  1 | 3[0]\n    | ^\n  hint: arrays, strs, maps, vectors, matrices and images can be indexed"),
         ] {
             reports(&mut wrong, src, expected);
         }
@@ -3517,7 +3517,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn the_ray_tracer_is_edited_while_it_draws() {
         let (_turn, image) = image();
         let image = Arc::new(image);
-        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/raytracer.rhom");
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/raytracer.mira");
         let module = image.load_program(&example).unwrap();
         let ok = |src: &str| match image.eval_in(src, "t", &module) {
             Ok(text) => text.unwrap_or_default(),
@@ -3551,9 +3551,9 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     #[test]
     fn a_backtrace_names_the_calls_that_led_to_an_error() {
         let mut wrong = Vec::new();
-        reports(&mut wrong, "fn area(r) {\n    3 * r * r\n}\nfn total(a, b) { area(a) + area(b) }\nfn report() {\n    print(total(1, \"two\"))\n}\nreport()", "error: `*` is not defined for an int and a str\n  at test.rhom:2:7\n  2 |     3 * r * r\n    |       ^\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\n  backtrace:\n    [0] area       at test.rhom:2:7\n    [1] total      at test.rhom:4:28\n    [2] report     at test.rhom:6:11\n    [3] top level  at test.rhom:8:1");
-        reports(&mut wrong, "fn half(x: float) -> float { x / 2 }\nfn run(f, v) { f(v) }\nrun(half, \"ten\")", "error: parameter `x` of `half` must be a float, but this is a str\n  at test.rhom:2:16\n  2 | fn run(f, v) { f(v) }\n    |                ^\n  note: `half` is defined as `fn half(x: float) -> float`\n  hint: to read a number from text use `int(...)` or `float(...)`\n  backtrace:\n    [0] run        at test.rhom:2:16\n    [1] top level  at test.rhom:3:1");
-        reports(&mut wrong, "fn root(x) { sqrt(x) }\nroot(none)", "error: `sqrt` needs a number or a vector, but it was given none\n  at test.rhom:1:14\n  1 | fn root(x) { sqrt(x) }\n    |              ^\n  backtrace:\n    [0] root       at test.rhom:1:14\n    [1] top level  at test.rhom:2:1");
+        reports(&mut wrong, "fn area(r) {\n    3 * r * r\n}\nfn total(a, b) { area(a) + area(b) }\nfn report() {\n    print(total(1, \"two\"))\n}\nreport()", "error: `*` is not defined for an int and a str\n  at test.mira:2:7\n  2 |     3 * r * r\n    |       ^\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\n  backtrace:\n    [0] area       at test.mira:2:7\n    [1] total      at test.mira:4:28\n    [2] report     at test.mira:6:11\n    [3] top level  at test.mira:8:1");
+        reports(&mut wrong, "fn half(x: float) -> float { x / 2 }\nfn run(f, v) { f(v) }\nrun(half, \"ten\")", "error: parameter `x` of `half` must be a float, but this is a str\n  at test.mira:2:16\n  2 | fn run(f, v) { f(v) }\n    |                ^\n  note: `half` is defined as `fn half(x: float) -> float`\n  hint: to read a number from text use `int(...)` or `float(...)`\n  backtrace:\n    [0] run        at test.mira:2:16\n    [1] top level  at test.mira:3:1");
+        reports(&mut wrong, "fn root(x) { sqrt(x) }\nroot(none)", "error: `sqrt` needs a number or a vector, but it was given none\n  at test.mira:1:14\n  1 | fn root(x) { sqrt(x) }\n    |              ^\n  backtrace:\n    [0] root       at test.mira:1:14\n    [1] top level  at test.mira:2:1");
         assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
     }
 
@@ -3613,23 +3613,23 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_for_mistakes_in_the_text() {
         let mut wrong = Vec::new();
         reports(&mut wrong, "let total = 3;\n",
-            "error: the character `;` has no meaning here\n  at test.rhom:1:14\n  1 | let total = 3;\n    |              ^\n  hint: Rhom has no semicolons: a statement ends at the end of its line");
+            "error: the character `;` has no meaning here\n  at test.mira:1:14\n  1 | let total = 3;\n    |              ^\n  hint: Mira has no semicolons: a statement ends at the end of its line");
         reports(&mut wrong, "fn area(r) {\n    r * r\n",
-            "error: expected an expression, found end of input\n  at test.rhom:3:1\n  hint: the `{` on line 1 is never closed; add the missing `}`");
+            "error: expected an expression, found end of input\n  at test.mira:3:1\n  hint: the `{` on line 1 is never closed; add the missing `}`");
         reports(&mut wrong, "def area(r) { r }",
-            "error: expected end of line, found `area`\n  at test.rhom:1:5\n  1 | def area(r) { r }\n    |     ^\n  hint: a function is defined with `fn`: `fn name(a, b) { ... }`");
+            "error: expected end of line, found `area`\n  at test.mira:1:5\n  1 | def area(r) { r }\n    |     ^\n  hint: a function is defined with `fn`: `fn name(a, b) { ... }`");
         reports(&mut wrong, "let x = 3\nif x = 3 { 1 }",
-            "error: expected `{`, found `=`\n  at test.rhom:2:6\n  2 | if x = 3 { 1 }\n    |      ^\n  hint: `=` assigns; to compare two values write `==`");
+            "error: expected `{`, found `=`\n  at test.mira:2:6\n  2 | if x = 3 { 1 }\n    |      ^\n  hint: `=` assigns; to compare two values write `==`");
         reports(&mut wrong, "let x = 1\nelse { 2 }",
-            "error: expected an expression, found `else`\n  at test.rhom:2:1\n  2 | else { 2 }\n    | ^\n  hint: `else` follows the `}` of an `if`; at the prompt each line runs when it is whole, so there write `} else {` on one line");
+            "error: expected an expression, found `else`\n  at test.mira:2:1\n  2 | else { 2 }\n    | ^\n  hint: `else` follows the `}` of an `if`; at the prompt each line runs when it is whole, so there write `} else {` on one line");
         reports(&mut wrong, "let name = \"Ada",
-            "error: this string has no closing quote\n  at test.rhom:1:12\n  1 | let name = \"Ada\n    |            ^\n  hint: add `\"` where the text ends; a string cannot continue onto the next line");
+            "error: this string has no closing quote\n  at test.mira:1:12\n  1 | let name = \"Ada\n    |            ^\n  hint: add `\"` where the text ends; a string cannot continue onto the next line");
         reports(&mut wrong, "let ok = true and false",
-            "error: expected end of line, found `and`\n  at test.rhom:1:15\n  1 | let ok = true and false\n    |               ^\n  hint: write `&&` for \"and\"");
+            "error: expected end of line, found `and`\n  at test.mira:1:15\n  1 | let ok = true and false\n    |               ^\n  hint: write `&&` for \"and\"");
         reports(&mut wrong, "let x",
-            "error: expected `=`, found end of input\n  at test.rhom:1:6\n  1 | let x\n    |      ^\n  hint: a `let` needs a value: `let x = 0`");
+            "error: expected `=`, found end of input\n  at test.mira:1:6\n  1 | let x\n    |      ^\n  hint: a `let` needs a value: `let x = 0`");
         reports(&mut wrong, "if x > 0:\n  1",
-            "error: expected `{`, found `:`\n  at test.rhom:1:9\n  1 | if x > 0:\n    |         ^\n  hint: the body of a block goes between braces: `if x > 0 { ... }`");
+            "error: expected `{`, found `:`\n  at test.mira:1:9\n  1 | if x > 0:\n    |         ^\n  hint: the body of a block goes between braces: `if x > 0 { ... }`");
         assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
     }
 
@@ -3637,21 +3637,21 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_found_when_a_form_is_compiled() {
         let mut wrong = Vec::new();
         reports(&mut wrong, "let count = 3\nfn label() {\n    let n = 3\n    n + \" rays\"\n}",
-            "error: `+` is not defined for an int and a str\n  at test.rhom:4:7\n  4 |     n + \" rays\"\n    |       ^\n  hint: to join text use `++`, and turn the other value into text with `str(...)`");
+            "error: `+` is not defined for an int and a str\n  at test.mira:4:7\n  4 |     n + \" rays\"\n    |       ^\n  hint: to join text use `++`, and turn the other value into text with `str(...)`");
         reports(&mut wrong, "fn f() {\n    let limit = 10\n    limit = 20\n}",
-            "error: `limit` was declared with `let`, so its value cannot be changed\n  at test.rhom:3:5\n  3 |     limit = 20\n    |     ^\n  hint: declare it with `var limit = ...` if it needs to change");
+            "error: `limit` was declared with `let`, so its value cannot be changed\n  at test.mira:3:5\n  3 |     limit = 20\n    |     ^\n  hint: declare it with `var limit = ...` if it needs to change");
         reports(&mut wrong, "var total = 0\ntotl = 5",
-            "error: `totl` is not defined, so it cannot be assigned\n  at test.rhom:2:1\n  2 | totl = 5\n    | ^\n  hint: did you mean `total`?");
+            "error: `totl` is not defined, so it cannot be assigned\n  at test.mira:2:1\n  2 | totl = 5\n    | ^\n  hint: did you mean `total`?");
         reports(&mut wrong, "fn area(r: number) { r }",
-            "error: `number` is not a type that Rhom has\n  at test.rhom:1:9\n  1 | fn area(r: number) { r }\n    |         ^\n  hint: did you mean `int`? The types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define");
+            "error: `number` is not a type that Mira has\n  at test.mira:1:9\n  1 | fn area(r: number) { r }\n    |         ^\n  hint: did you mean `int`? The types are int, float, bool, str, any, vec2, vec3, vec4, mat2, mat3, mat4, quat, image, arrays such as [float], maps such as [str: int], and the structs you define");
         reports(&mut wrong, "fn area(r: float) -> float { r * r }\narea(\"big\")",
-            "error: argument 1 of `area` must be a float, but this is a str\n  at test.rhom:2:6\n  2 | area(\"big\")\n    |      ^\n  hint: to read a number from text use `int(...)` or `float(...)`");
+            "error: argument 1 of `area` must be a float, but this is a str\n  at test.mira:2:6\n  2 | area(\"big\")\n    |      ^\n  hint: to read a number from text use `int(...)` or `float(...)`");
         reports(&mut wrong, "fn f(n: int) -> int {\n    if n { 1 } else { 2 }\n}",
-            "error: a condition must be true or false, but this is an int\n  at test.rhom:2:8\n  2 |     if n { 1 } else { 2 }\n    |        ^\n  hint: compare the number with something, for example `n != 0`");
+            "error: a condition must be true or false, but this is an int\n  at test.mira:2:8\n  2 |     if n { 1 } else { 2 }\n    |        ^\n  hint: compare the number with something, for example `n != 0`");
         reports(&mut wrong, "fn f() -> int { \"text\" }",
-            "error: the result of `f` must be an int, but this is a str\n  at test.rhom:1:15\n  1 | fn f() -> int { \"text\" }\n    |               ^\n  hint: to read a number from text use `int(...)` or `float(...)`");
+            "error: the result of `f` must be an int, but this is a str\n  at test.mira:1:15\n  1 | fn f() -> int { \"text\" }\n    |               ^\n  hint: to read a number from text use `int(...)` or `float(...)`");
         reports(&mut wrong, "break",
-            "error: `break` is not inside a loop\n  at test.rhom:1:1\n  1 | break\n    | ^\n  hint: `break` leaves a `while` or a `loop`; to leave a function use `return`");
+            "error: `break` is not inside a loop\n  at test.mira:1:1\n  1 | break\n    | ^\n  hint: `break` leaves a `while` or a `loop`; to leave a function use `return`");
         assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
     }
 
@@ -3659,31 +3659,31 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_for_errors_while_running() {
         let mut wrong = Vec::new();
         reports(&mut wrong, "fn area(r) {\n    3.14159 * r * r\n}\narea(\"two\")",
-            "error: `*` is not defined for a float and a str\n  at test.rhom:2:13\n  2 |     3.14159 * r * r\n    |             ^\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\n  backtrace:\n    [0] area       at test.rhom:2:13\n    [1] top level  at test.rhom:4:1");
+            "error: `*` is not defined for a float and a str\n  at test.mira:2:13\n  2 |     3.14159 * r * r\n    |             ^\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\n  backtrace:\n    [0] area       at test.mira:2:13\n    [1] top level  at test.mira:4:1");
         reports(&mut wrong, "fn normalize(v) { v }\nnormalise(3)",
-            "error: `normalise` is not defined\n  at test.rhom:2:1\n  2 | normalise(3)\n    | ^\n  hint: did you mean `normalize`?");
+            "error: `normalise` is not defined\n  at test.mira:2:1\n  2 | normalise(3)\n    | ^\n  hint: did you mean `normalize`?");
         reports(&mut wrong, "let x = null",
-            "error: `null` is not defined\n  at test.rhom:1:9\n  1 | let x = null\n    |         ^\n  hint: the empty value is written `none`");
+            "error: `null` is not defined\n  at test.mira:1:9\n  1 | let x = null\n    |         ^\n  hint: the empty value is written `none`");
         reports(&mut wrong, "fn area(r: float) -> float { r * r }\nlet size = \"big\"\nprint(area(size))",
-            "error: argument 1 of `area` must be a float, but this is a str\n  at test.rhom:3:12\n  3 | print(area(size))\n    |            ^\n  note: `area` is defined as `fn area(r: float) -> float`\n  hint: to read a number from text use `int(...)` or `float(...)`");
+            "error: argument 1 of `area` must be a float, but this is a str\n  at test.mira:3:12\n  3 | print(area(size))\n    |            ^\n  note: `area` is defined as `fn area(r: float) -> float`\n  hint: to read a number from text use `int(...)` or `float(...)`");
         reports(&mut wrong, "fn area(r: float) -> float { r * r }\nlet f = area\nf(none)",
-            "error: parameter `r` of `area` must be a float, but this is none\n  at test.rhom:3:1\n  3 | f(none)\n    | ^\n  note: `area` is defined as `fn area(r: float) -> float`\n  hint: the value is `none`: perhaps a map has no such key, a function ended without giving a value, or an `if` has no `else`");
+            "error: parameter `r` of `area` must be a float, but this is none\n  at test.mira:3:1\n  3 | f(none)\n    | ^\n  note: `area` is defined as `fn area(r: float) -> float`\n  hint: the value is `none`: perhaps a map has no such key, a function ended without giving a value, or an `if` has no `else`");
         reports(&mut wrong, "fn area(w, h) { w * h }\nlet a = area(3)",
-            "error: `area` takes 2 arguments, but this call gives it 1\n  at test.rhom:2:9\n  2 | let a = area(3)\n    |         ^\n  note: `area` is defined as `fn area(w, h)`");
+            "error: `area` takes 2 arguments, but this call gives it 1\n  at test.mira:2:9\n  2 | let a = area(3)\n    |         ^\n  note: `area` is defined as `fn area(w, h)`");
         reports(&mut wrong, "let n = 5\nn(2)",
-            "error: this is an int, and only a function can be called\n  at test.rhom:2:1\n  2 | n(2)\n    | ^\n  hint: only a function can be followed by `(...)`; check the name before the bracket");
+            "error: this is an int, and only a function can be called\n  at test.mira:2:1\n  2 | n(2)\n    | ^\n  hint: only a function can be followed by `(...)`; check the name before the bracket");
         reports(&mut wrong, "let count = 0\nlet mean = 10 / count",
-            "error: an int cannot be divided by zero\n  at test.rhom:2:15\n  2 | let mean = 10 / count\n    |               ^\n  hint: check that the number on the right is not 0 before dividing");
+            "error: an int cannot be divided by zero\n  at test.mira:2:15\n  2 | let mean = 10 / count\n    |               ^\n  hint: check that the number on the right is not 0 before dividing");
         reports(&mut wrong, "fn check(x) { if x { 1 } else { 2 } }\ncheck(0)",
-            "error: a condition must be true or false, but this is an int\n  at test.rhom:1:18\n  1 | fn check(x) { if x { 1 } else { 2 } }\n    |                  ^\n  hint: compare the number with something, for example `n != 0`\n  backtrace:\n    [0] check      at test.rhom:1:18\n    [1] top level  at test.rhom:2:1");
+            "error: a condition must be true or false, but this is an int\n  at test.mira:1:18\n  1 | fn check(x) { if x { 1 } else { 2 } }\n    |                  ^\n  hint: compare the number with something, for example `n != 0`\n  backtrace:\n    [0] check      at test.mira:1:18\n    [1] top level  at test.mira:2:1");
         reports(&mut wrong, "fn name(n) {\n    match n {\n        1 => \"one\"\n    }\n}\nname(3)",
-            "error: none of the patterns of this `match` fits the value 3\n  at test.rhom:2:5\n  2 |     match n {\n    |     ^\n  hint: add a last arm `_ => ...` to say what happens for every other value\n  backtrace:\n    [0] name       at test.rhom:2:5\n    [1] top level  at test.rhom:6:1");
+            "error: none of the patterns of this `match` fits the value 3\n  at test.mira:2:5\n  2 |     match n {\n    |     ^\n  hint: add a last arm `_ => ...` to say what happens for every other value\n  backtrace:\n    [0] name       at test.mira:2:5\n    [1] top level  at test.mira:6:1");
         reports(&mut wrong, "let (a, b) = (1, 2, 3)",
-            "error: the value (1, 2, 3) does not fit the pattern on the left of `=`\n  at test.rhom:1:1\n  1 | let (a, b) = (1, 2, 3)\n    | ^\n  hint: the pattern and the tuple must have the same number of parts, and any literal in the pattern must be equal");
+            "error: the value (1, 2, 3) does not fit the pattern on the left of `=`\n  at test.mira:1:1\n  1 | let (a, b) = (1, 2, 3)\n    | ^\n  hint: the pattern and the tuple must have the same number of parts, and any literal in the pattern must be equal");
         reports(&mut wrong, "sqrt(\"nine\")",
-            "error: `sqrt` needs a number or a vector, but it was given a str\n  at test.rhom:1:1\n  1 | sqrt(\"nine\")\n    | ^\n  hint: to read a number from text use `int(...)` or `float(...)`");
+            "error: `sqrt` needs a number or a vector, but it was given a str\n  at test.mira:1:1\n  1 | sqrt(\"nine\")\n    | ^\n  hint: to read a number from text use `int(...)` or `float(...)`");
         reports(&mut wrong, "let label = \"rays: \" ++ 12",
-            "error: `++` is not defined for a str and an int\n  at test.rhom:1:22\n  1 | let label = \"rays: \" ++ 12\n    |                      ^\n  hint: `++` joins two strings; turn the other value into text with `str(...)`");
+            "error: `++` is not defined for a str and an int\n  at test.mira:1:22\n  1 | let label = \"rays: \" ++ 12\n    |                      ^\n  hint: `++` joins two strings; turn the other value into text with `str(...)`");
         assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
     }
 
@@ -3806,15 +3806,15 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     fn reports_for_threads() {
         let mut wrong = Vec::new();
         for (src, expected) in [
-            ("spawn(5)", "error: `spawn` needs a function to run, but it was given an int\n  at test.rhom:1:1\n  1 | spawn(5)\n    | ^\n  hint: give the work as a function: `spawn(fn() { render(scene) })`"),
-            ("join(\"x\")", "error: `join` needs a thread, which `spawn` gives, but it was given a str\n  at test.rhom:1:1\n  1 | join(\"x\")\n    | ^\n  hint: keep what `spawn` gives: `let worker = spawn(f)`, then `join(worker)`"),
-            ("send(1, 2)", "error: `send` needs a channel, but it was given an int\n  at test.rhom:1:1\n  1 | send(1, 2)\n    | ^\n  hint: make one with `let ch = channel()`; then `send(ch, value)` in one thread and `recv(ch)` in another"),
-            ("let m = mutex()\nlock(m, 5)", "error: `lock` needs a function to run while it holds the mutex, but it was given an int\n  at test.rhom:2:1\n  2 | lock(m, 5)\n    | ^\n  hint: make a lock with `let m = mutex()`, then `lock(m, fn() { ... })` runs the function while no other thread holds `m`"),
-            ("let m = mutex()\nlock(m, fn() { lock(m, fn() { 1 }) })", "error: this thread already holds the mutex, so it would wait for itself for ever\n  at test.rhom:2:16\n  2 | lock(m, fn() { lock(m, fn() { 1 }) })\n    |                ^\n  hint: a function run by `lock` must not lock the same mutex again\n  backtrace:\n    [0] this function  at test.rhom:2:16\n    [1] top level      at test.rhom:2:1"),
-            ("parallel_for(0, 2.5, fn(i) { i })", "error: `parallel_for` needs two ints, where to start and where to stop, but it was given a float\n  at test.rhom:1:1\n  1 | parallel_for(0, 2.5, fn(i) { i })\n    | ^\n  hint: `parallel_for(0, n, fn(i) { ... })` calls the function with each int from 0 up to but not including n"),
-            ("fn work(i) {\n    if i == 7 { [1, 2][i] } else { i }\n}\nfn main() { parallel_for(0, 100, work) }\nmain()", "error: index 7 is out of range for an array of length 2\n  at test.rhom:2:17\n  2 |     if i == 7 { [1, 2][i] } else { i }\n    |                 ^\n  hint: the indices of this array go from 0 to 1\n  backtrace:\n    [0] work       at test.rhom:2:17\n    [1] main       at test.rhom:4:13\n    [2] top level  at test.rhom:5:1"),
-            ("fn half(x) { 10 / x }\nlet t = spawn(fn() { half(0) })\nprint(join(t))", "error: the thread stopped with an error: an int cannot be divided by zero\n  at test.rhom:1:17\n  1 | fn half(x) { 10 / x }\n    |                 ^\n  hint: check that the number on the right is not 0 before dividing\n  backtrace:\n    [0] half           at test.rhom:1:17\n    [1] this function  at test.rhom:2:22\n    [2] top level      at test.rhom:3:7"),
-            ("pmap(3, fn(x) { x })", "error: `pmap` needs an array, but it was given an int\n  at test.rhom:1:1\n  1 | pmap(3, fn(x) { x })\n    | ^"),
+            ("spawn(5)", "error: `spawn` needs a function to run, but it was given an int\n  at test.mira:1:1\n  1 | spawn(5)\n    | ^\n  hint: give the work as a function: `spawn(fn() { render(scene) })`"),
+            ("join(\"x\")", "error: `join` needs a thread, which `spawn` gives, but it was given a str\n  at test.mira:1:1\n  1 | join(\"x\")\n    | ^\n  hint: keep what `spawn` gives: `let worker = spawn(f)`, then `join(worker)`"),
+            ("send(1, 2)", "error: `send` needs a channel, but it was given an int\n  at test.mira:1:1\n  1 | send(1, 2)\n    | ^\n  hint: make one with `let ch = channel()`; then `send(ch, value)` in one thread and `recv(ch)` in another"),
+            ("let m = mutex()\nlock(m, 5)", "error: `lock` needs a function to run while it holds the mutex, but it was given an int\n  at test.mira:2:1\n  2 | lock(m, 5)\n    | ^\n  hint: make a lock with `let m = mutex()`, then `lock(m, fn() { ... })` runs the function while no other thread holds `m`"),
+            ("let m = mutex()\nlock(m, fn() { lock(m, fn() { 1 }) })", "error: this thread already holds the mutex, so it would wait for itself for ever\n  at test.mira:2:16\n  2 | lock(m, fn() { lock(m, fn() { 1 }) })\n    |                ^\n  hint: a function run by `lock` must not lock the same mutex again\n  backtrace:\n    [0] this function  at test.mira:2:16\n    [1] top level      at test.mira:2:1"),
+            ("parallel_for(0, 2.5, fn(i) { i })", "error: `parallel_for` needs two ints, where to start and where to stop, but it was given a float\n  at test.mira:1:1\n  1 | parallel_for(0, 2.5, fn(i) { i })\n    | ^\n  hint: `parallel_for(0, n, fn(i) { ... })` calls the function with each int from 0 up to but not including n"),
+            ("fn work(i) {\n    if i == 7 { [1, 2][i] } else { i }\n}\nfn main() { parallel_for(0, 100, work) }\nmain()", "error: index 7 is out of range for an array of length 2\n  at test.mira:2:17\n  2 |     if i == 7 { [1, 2][i] } else { i }\n    |                 ^\n  hint: the indices of this array go from 0 to 1\n  backtrace:\n    [0] work       at test.mira:2:17\n    [1] main       at test.mira:4:13\n    [2] top level  at test.mira:5:1"),
+            ("fn half(x) { 10 / x }\nlet t = spawn(fn() { half(0) })\nprint(join(t))", "error: the thread stopped with an error: an int cannot be divided by zero\n  at test.mira:1:17\n  1 | fn half(x) { 10 / x }\n    |                 ^\n  hint: check that the number on the right is not 0 before dividing\n  backtrace:\n    [0] half           at test.mira:1:17\n    [1] this function  at test.mira:2:22\n    [2] top level      at test.mira:3:7"),
+            ("pmap(3, fn(x) { x })", "error: `pmap` needs an array, but it was given an int\n  at test.mira:1:1\n  1 | pmap(3, fn(x) { x })\n    | ^"),
         ] {
             reports(&mut wrong, src, expected);
         }
@@ -3831,14 +3831,14 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         assert_eq!(result(&image, "(strlen(\"hello\"), abs(-7), sqrt(16.0), powf(2, 10), toupper(97), isalpha(65), isalpha(49))"), "(5, 7, 4.0, 1024.0, 65, true, false)");
         // An int wider than the C type is cut to it, as C would.
         assert_eq!(result(&image, "abs(4294967295)"), "1");
-        assert_eq!(result(&image, "(getenv(\"PATH\") != none, getenv(\"RHOM_NO_SUCH_VARIABLE\"))"), "(true, none)");
+        assert_eq!(result(&image, "(getenv(\"PATH\") != none, getenv(\"MIRA_NO_SUCH_VARIABLE\"))"), "(true, none)");
         // A C function is a function like any other.
         assert_eq!(result(&image, "(map([-1, -2], abs), str(abs), 3.abs())"), "([1, 2], \"<fn abs>\", 3)");
         assert_eq!(image.describe("main", "abs").unwrap().signature.as_deref(), Some("fn abs(n: int) -> int"));
-        // Memory that C and Rhom share.
+        // Memory that C and Mira share.
         assert_eq!(result(&image, "let p = alloc(16)\nwrite_i32(p, 0, 7)\nwrite_i32(p, 1, -2)\nwrite_f32(offset(p, 8), 0, 1.5)\nwrite_u8(p, 15, 255)\n(read_i32(p, 0), read_i32(p, 1), read_f32(p, 2), read_u8(p, 15), read_i64(p, 0), p == none, p != none)"), "(7, -2, 1.5, 255, -8589934585, false, true)");
         assert_eq!(result(&image, "memset(p, 65, 3)\nwrite_u8(p, 3, 0)\nlet text = read_str(p)\nfree(p)\ntext"), "\"AAA\"");
-        // C calls a Rhom function: here to compare the ints that it sorts.
+        // C calls a Mira function: here to compare the ints that it sorts.
         let sort = "fn sorted(values) {\n let n = values.len\n let p = alloc(n * 4)\n for i in 0..n { write_i32(p, i, values[i]) }\n var calls = 0\n qsort(p, n, 4, fn(a, b) {\n  calls = calls + 1\n  gc()\n  read_i32(a, 0) - read_i32(b, 0)\n })\n var out = []\n for i in 0..n { push(out, read_i32(p, i)) }\n free(p)\n (out, calls > 0)\n}\nsorted([5, -3, 9, 0, 2, -8])";
         assert_eq!(result(&image, sort), "([-8, -3, 0, 2, 5, 9], true)");
         // The elements of an array, an image, a vector or a matrix have an address.
@@ -3853,7 +3853,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         static BUILT: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
         BUILT
             .get_or_init(|| {
-                let out = std::env::temp_dir().join(format!("rhom_structs_{}.dylib", std::process::id()));
+                let out = std::env::temp_dir().join(format!("mira_structs_{}.dylib", std::process::id()));
                 let source = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/structs.c");
                 let built = std::process::Command::new("cc").args(["-shared", "-fPIC", "-o"]).arg(&out).arg(source).status();
                 matches!(built, Ok(status) if status.success()).then(|| out.to_string_lossy().into_owned())
@@ -3868,7 +3868,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
             return;
         };
         let (_turn, image) = image();
-        image.eval(&format!("lib t = {library:?}\n{}", include_str!("../tests/structs.rhom")), "structs.rhom").unwrap();
+        image.eval(&format!("lib t = {library:?}\n{}", include_str!("../tests/structs.mira")), "structs.mira").unwrap();
         let is = |src: &str, expected: &str| assert_eq!(result(&image, src), expected, "{src}");
         // The layout is C's: sizes, alignment and padding.
         is("(size_of(Small), size_of(Mid), size_of(Big), size_of(V3), size_of(D4), size_of(Mix), size_of(Pad), size_of(Nest), size_of(List), size_of(Color))", "(8, 16, 32, 12, 32, 12, 16, 24, 24, 4)");
@@ -3893,7 +3893,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         is("let p = alloc(size_of(Small) * 2)\nsmall_out(p)\nwrite_struct(p, 1, Small(7, 8))\nlet got = (read_struct(p, Small, 0), read_struct(p, Small, 1), smalls(p, 2))\nfree(p)\ngot", "(Small(41, 42), Small(7, 8), -2)");
         is("let q = pack(items)\nlet got = (smalls(q, 2), read_struct(q, Small, 1))\nfree(q)\ngot", "(-2, Small(4, 5))");
         is("let l = pack(List(\"hello\", items, 2))\nlet got = (list_sum_p(l), read_struct(l, List, 0).name, read_struct(l, List, 0).count)\nfree(l)\ngot", "(31, \"hello\", 2)");
-        // C calls a Rhom function with structs, and gets one back.
+        // C calls a Mira function with structs, and gets one back.
         is("cb_small(fn(s, k) { s.a * k + s.b }, 4)", "45");
         is("cb_small_ret(fn(k) { gc()\n Small(k, k * k) })", "Small(7, 49)");
         is("cb_v3(fn(v, b) { V3(v.x + b.a, v.y + b.b, v.z + b.d) })", "36.5");
@@ -3901,7 +3901,7 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         is("cb_mix(fn(m, p) { Mix(m.x + p.a, m.y + p.d, m.n + p.b) })", "14.5");
         // The packed bytes of a call are freed like any other value.
         is("for i in 0..30000 { small_sum(Small(i, 1))\n smalls(items, 2) }\ngc() < 40000", "true");
-        // A field with a C type is an int or a float in Rhom, and is shown as it was written.
+        // A field with a C type is an int or a float in Mira, and is shown as it was written.
         assert_eq!(image.describe("main", "Pad").unwrap().signature.as_deref(), Some("struct Pad { a: u8, b: i16, c: u8, d: float }"));
         assert_eq!(image.describe("main", "List").unwrap().signature.as_deref(), Some("struct List { name: cstr, items: ptr<Small>, count: u64 }"));
         assert_eq!(image.describe("main", "small_sum").unwrap().signature.as_deref(), Some("fn small_sum(s: Small) -> int"));
@@ -3912,24 +3912,24 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         let mut wrong = Vec::new();
         let small = "struct Small { a: i32, b: i32 }\nstruct Other { a: i32 }\nstruct List { name: cstr, items: ptr<Small>, count: u64 }\nextern fn ffs(s: Small) -> i32\nextern fn labs(s: ptr<Small>) -> i64\nextern fn llabs(l: List) -> i64\n";
         for (src, expected) in [
-            ("ffs(3)", "error: argument 1 of `ffs` must be a Small, but this is an int\n  at test.rhom:7:5\n  7 | ffs(3)\n    |     ^\n  hint: make one with `Small(...)`"),
-            ("ffs(Other(1))", "error: argument 1 of `ffs` must be a Small, but this is an Other\n  at test.rhom:7:5\n  7 | ffs(Other(1))\n    |     ^\n  hint: make one with `Small(...)`"),
-            ("labs(Other(1))", "error: parameter `s` of `labs` points at `Small`, but this is an Other\n  at test.rhom:7:1\n  7 | labs(Other(1))\n    | ^\n  hint: give a ptr, `none`, that struct, or an array of them"),
-            ("labs([Small(1, 2), Other(3)])", "error: parameter `s` of `labs` cannot go to C: element 1 of the array is an Other, but the others are `Small`\n  at test.rhom:7:1\n  7 | labs([Small(1, 2), Other(3)])\n    | ^\n  hint: C reads an array of structs as one struct after another, all of the same kind"),
-            ("llabs(List(3, none, 0))", "error: parameter `l` of `llabs` cannot go to C: field `name` of `List` is declared `cstr`, so it must be a str, or `none` for no text, but it is an int\n  at test.rhom:7:1\n  7 | llabs(List(3, none, 0))\n    | ^"),
-            ("llabs(List(\"a\", \"b\", 0))", "error: parameter `l` of `llabs` cannot go to C: field `items` of `List` is declared `ptr<Small>`, so it must be a ptr, `none`, a struct, an array, an image, a vector or a matrix, but it is a str\n  at test.rhom:7:1\n  7 | llabs(List(\"a\", \"b\", 0))\n    | ^"),
-            ("Small(1.5, 2)", "error: field `a` of `Small` must be an int, but this is a float\n  at test.rhom:7:7\n  7 | Small(1.5, 2)\n    |       ^\n  hint: a float is not turned into an int automatically; `int(...)` drops the part after the point"),
-            ("struct Named { name: str, n: i32 }\nextern fn atoi(s: Named) -> i32", "error: `Named` has no C layout, because its field `name` is a str, so C cannot take it\n  at test.rhom:8:16\n  8 | extern fn atoi(s: Named) -> i32\n    |                ^\n  hint: give every field a C type: i8 to i64, u8 to u64, f32, f64, int, float, bool, a vector or matrix, cstr, ptr<T>, or a struct made the same way"),
-            ("struct Loose { x, n: i32 }\nsize_of(Loose)", "error: `Loose` has no C layout, because its field `x` has no type\n  at test.rhom:8:1\n  8 | size_of(Loose)\n    | ^\n  hint: give every field a C type: i8 to i64, u8 to u64, f32, f64, int, float, bool, a vector or matrix, cstr, ptr<T>, or a struct made the same way"),
-            ("struct Empty {}\nsize_of(Empty)", "error: `Empty` has no fields, and C has no struct without fields\n  at test.rhom:8:1\n  8 | size_of(Empty)\n    | ^\n  hint: give the struct at least one field"),
-            ("size_of(3)", "error: `size_of` needs the name of a struct, but it was given an int\n  at test.rhom:7:1\n  7 | size_of(3)\n    | ^\n  hint: give the struct's name, as in `size_of(Rect)`"),
-            ("pack(3)", "error: `pack` needs a struct or an array of structs, but it was given an int\n  at test.rhom:7:1\n  7 | pack(3)\n    | ^\n  hint: for an array of numbers use `.ptr`; for other memory use `alloc`"),
-            ("read_struct(none, Small, 0)", "error: `read_struct` needs a ptr, but it was given none\n  at test.rhom:7:1\n  7 | read_struct(none, Small, 0)\n    | ^\n  hint: a ptr comes from a C function or from `alloc`"),
-            ("write_struct(alloc(64), 0, List(\"a\", none, 0))", "error: `write_struct` cannot store this `List`: one of its fields holds a str, a struct or an array of structs, which would need memory of its own\n  at test.rhom:7:1\n  7 | write_struct(alloc(64), 0, List(\"a\", none, 0))\n    | ^\n  hint: `pack` the value the field points at, store that ptr in the field, and `free` it when C is done with it"),
-            ("fn f(x: i32) { x }", "error: `i32` is a type for an `extern fn` or a field of a struct only\n  at test.rhom:7:6\n  7 | fn f(x: i32) { x }\n    |      ^\n  hint: here write `int`: Rhom has one kind of int, and `i32` says how C stores it"),
-            ("fn f(x: f32) { x }", "error: `f32` is a type for an `extern fn` or a field of a struct only\n  at test.rhom:7:6\n  7 | fn f(x: f32) { x }\n    |      ^\n  hint: here write `float`: Rhom has one kind of float, and `f32` says how C stores it"),
-            ("extern fn sqrtf(v: vec3) -> f32", "error: `vec3` cannot be passed to C by itself yet\n  at test.rhom:7:17\n  7 | extern fn sqrtf(v: vec3) -> f32\n    |                 ^\n  hint: declare the parameter `ptr<f32>` and give the vector or matrix: C then gets the address of its floats; or put it in a struct"),
-            ("pub extern ffs(n: i32) -> i32", "error: expected `fn`, `macro`, `struct`, `enum`, `let`, `var` or `extern fn`, found `extern`\n  at test.rhom:7:5\n  7 | pub extern ffs(n: i32) -> i32\n    |     ^\n  hint: `pub` goes before a definition, to let other modules use it: `pub fn area(r) { ... }`"),
+            ("ffs(3)", "error: argument 1 of `ffs` must be a Small, but this is an int\n  at test.mira:7:5\n  7 | ffs(3)\n    |     ^\n  hint: make one with `Small(...)`"),
+            ("ffs(Other(1))", "error: argument 1 of `ffs` must be a Small, but this is an Other\n  at test.mira:7:5\n  7 | ffs(Other(1))\n    |     ^\n  hint: make one with `Small(...)`"),
+            ("labs(Other(1))", "error: parameter `s` of `labs` points at `Small`, but this is an Other\n  at test.mira:7:1\n  7 | labs(Other(1))\n    | ^\n  hint: give a ptr, `none`, that struct, or an array of them"),
+            ("labs([Small(1, 2), Other(3)])", "error: parameter `s` of `labs` cannot go to C: element 1 of the array is an Other, but the others are `Small`\n  at test.mira:7:1\n  7 | labs([Small(1, 2), Other(3)])\n    | ^\n  hint: C reads an array of structs as one struct after another, all of the same kind"),
+            ("llabs(List(3, none, 0))", "error: parameter `l` of `llabs` cannot go to C: field `name` of `List` is declared `cstr`, so it must be a str, or `none` for no text, but it is an int\n  at test.mira:7:1\n  7 | llabs(List(3, none, 0))\n    | ^"),
+            ("llabs(List(\"a\", \"b\", 0))", "error: parameter `l` of `llabs` cannot go to C: field `items` of `List` is declared `ptr<Small>`, so it must be a ptr, `none`, a struct, an array, an image, a vector or a matrix, but it is a str\n  at test.mira:7:1\n  7 | llabs(List(\"a\", \"b\", 0))\n    | ^"),
+            ("Small(1.5, 2)", "error: field `a` of `Small` must be an int, but this is a float\n  at test.mira:7:7\n  7 | Small(1.5, 2)\n    |       ^\n  hint: a float is not turned into an int automatically; `int(...)` drops the part after the point"),
+            ("struct Named { name: str, n: i32 }\nextern fn atoi(s: Named) -> i32", "error: `Named` has no C layout, because its field `name` is a str, so C cannot take it\n  at test.mira:8:16\n  8 | extern fn atoi(s: Named) -> i32\n    |                ^\n  hint: give every field a C type: i8 to i64, u8 to u64, f32, f64, int, float, bool, a vector or matrix, cstr, ptr<T>, or a struct made the same way"),
+            ("struct Loose { x, n: i32 }\nsize_of(Loose)", "error: `Loose` has no C layout, because its field `x` has no type\n  at test.mira:8:1\n  8 | size_of(Loose)\n    | ^\n  hint: give every field a C type: i8 to i64, u8 to u64, f32, f64, int, float, bool, a vector or matrix, cstr, ptr<T>, or a struct made the same way"),
+            ("struct Empty {}\nsize_of(Empty)", "error: `Empty` has no fields, and C has no struct without fields\n  at test.mira:8:1\n  8 | size_of(Empty)\n    | ^\n  hint: give the struct at least one field"),
+            ("size_of(3)", "error: `size_of` needs the name of a struct, but it was given an int\n  at test.mira:7:1\n  7 | size_of(3)\n    | ^\n  hint: give the struct's name, as in `size_of(Rect)`"),
+            ("pack(3)", "error: `pack` needs a struct or an array of structs, but it was given an int\n  at test.mira:7:1\n  7 | pack(3)\n    | ^\n  hint: for an array of numbers use `.ptr`; for other memory use `alloc`"),
+            ("read_struct(none, Small, 0)", "error: `read_struct` needs a ptr, but it was given none\n  at test.mira:7:1\n  7 | read_struct(none, Small, 0)\n    | ^\n  hint: a ptr comes from a C function or from `alloc`"),
+            ("write_struct(alloc(64), 0, List(\"a\", none, 0))", "error: `write_struct` cannot store this `List`: one of its fields holds a str, a struct or an array of structs, which would need memory of its own\n  at test.mira:7:1\n  7 | write_struct(alloc(64), 0, List(\"a\", none, 0))\n    | ^\n  hint: `pack` the value the field points at, store that ptr in the field, and `free` it when C is done with it"),
+            ("fn f(x: i32) { x }", "error: `i32` is a type for an `extern fn` or a field of a struct only\n  at test.mira:7:6\n  7 | fn f(x: i32) { x }\n    |      ^\n  hint: here write `int`: Mira has one kind of int, and `i32` says how C stores it"),
+            ("fn f(x: f32) { x }", "error: `f32` is a type for an `extern fn` or a field of a struct only\n  at test.mira:7:6\n  7 | fn f(x: f32) { x }\n    |      ^\n  hint: here write `float`: Mira has one kind of float, and `f32` says how C stores it"),
+            ("extern fn sqrtf(v: vec3) -> f32", "error: `vec3` cannot be passed to C by itself yet\n  at test.mira:7:17\n  7 | extern fn sqrtf(v: vec3) -> f32\n    |                 ^\n  hint: declare the parameter `ptr<f32>` and give the vector or matrix: C then gets the address of its floats; or put it in a struct"),
+            ("pub extern ffs(n: i32) -> i32", "error: expected `fn`, `macro`, `struct`, `enum`, `let`, `var` or `extern fn`, found `extern`\n  at test.mira:7:5\n  7 | pub extern ffs(n: i32) -> i32\n    |     ^\n  hint: `pub` goes before a definition, to let other modules use it: `pub fn area(r) { ... }`"),
         ] {
             reports(&mut wrong, &format!("{small}{src}"), expected);
         }
@@ -3941,25 +3941,25 @@ let t = Node(1, Node(2, Node(3)), Node(4))
         let mut wrong = Vec::new();
         // Where a library was looked for depends on the machine, so only the start is checked.
         let missing = report("lib nothing = \"no_such_library\"");
-        assert!(missing.starts_with("error: the library \"no_such_library\" was not found\n  at test.rhom:1:1\n") && missing.contains("hint: looked for ") && missing.contains("RHOM_LIBRARY_PATH"), "{missing}");
+        assert!(missing.starts_with("error: the library \"no_such_library\" was not found\n  at test.mira:1:1\n") && missing.contains("hint: looked for ") && missing.contains("MIRA_LIBRARY_PATH"), "{missing}");
         for (src, expected) in [
-            ("lib m \"libm\"", "error: expected `=`, found a string\n  at test.rhom:1:7\n  1 | lib m \"libm\"\n    |       ^\n  hint: a library is opened with `lib sdl = \"SDL3\"`: a name for it, then the library's name or path"),
-            ("extern fn no_such_function_xyz(a: i32) -> i32", "error: there is no C function `no_such_function_xyz` in this program or the libraries it has opened\n  at test.rhom:1:1\n  1 | extern fn no_such_function_xyz(a: i32) -> i32\n    | ^\n  hint: name the library that has it: `extern fn name(...) from library`, after `lib library = \"...\"`"),
-            ("extern fn abs(n) -> i32", "error: parameter `n` of a C function needs a type\n  at test.rhom:1:15\n  1 | extern fn abs(n) -> i32\n    |               ^\n  hint: write `n: i32`; the types C takes are i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, int (i64), float (f64), bool, cstr, ptr<T>, a struct whose fields have C types, and `fn(...) -> ...` for a function that C calls"),
-            ("extern fn abs(n: vec3) -> i32", "error: `vec3` cannot be passed to C by itself yet\n  at test.rhom:1:15\n  1 | extern fn abs(n: vec3) -> i32\n    |               ^\n  hint: declare the parameter `ptr<f32>` and give the vector or matrix: C then gets the address of its floats; or put it in a struct"),
-            ("extern fn abs(n: i32) -> i32 from m", "error: no library is called `m` here\n  at test.rhom:1:35\n  1 | extern fn abs(n: i32) -> i32 from m\n    |                                   ^\n  hint: open it first, on a line above: `lib m = \"m\"`"),
-            ("extern fn abs(n: i32) -> i32 { n }", "error: expected the end of the line, found `{`\n  at test.rhom:1:30\n  1 | extern fn abs(n: i32) -> i32 { n }\n    |                              ^\n  hint: an `extern fn` has no body: the function is in the C library"),
-            ("extern fn abs(n: i32) -> i32\nfn main() { abs(\"seven\") }\nmain()", "error: argument 1 of `abs` must be an int, but this is a str\n  at test.rhom:2:17\n  2 | fn main() { abs(\"seven\") }\n    |                 ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
-            ("extern fn strlen(s: cstr) -> u64\nfn main() { strlen(5) }\nmain()", "error: parameter `s` of `strlen` must be a str, but this is an int\n  at test.rhom:2:13\n  2 | fn main() { strlen(5) }\n    |             ^\n  hint: C reads the text up to its end; `none` gives it a null pointer\n  backtrace:\n    [0] main       at test.rhom:2:13\n    [1] top level  at test.rhom:3:1"),
-            ("extern fn memset(p: ptr<void>, byte: i32, n: u64) -> ptr<void>\nmemset(\"text\", 0, 1)", "error: parameter `p` of `memset` must be a ptr, but this is a str\n  at test.rhom:2:1\n  2 | memset(\"text\", 0, 1)\n    | ^\n  hint: a ptr comes from a C function, from `alloc`, or from an array, image, vector or matrix, which give the address of their elements; a struct with C types is copied for the call; `none` is the null pointer"),
-            ("extern fn qsort(base: ptr<void>, count: u64, size: u64, compare: fn(ptr<i32>, ptr<i32>) -> i32)\nqsort(alloc(8), 2, 4, fn(a) { 0 })", "error: C calls parameter `compare` of `qsort` with 2 arguments, but this function takes 1\n  at test.rhom:2:1\n  2 | qsort(alloc(8), 2, 4, fn(a) { 0 })\n    | ^\n  hint: give a function with one parameter for each argument that C passes"),
-            ("extern fn qsort(base: ptr<void>, count: u64, size: u64, compare: fn(ptr<i32>, ptr<i32>) -> i32)\nqsort(alloc(8), 2, 4, 7)", "error: parameter `compare` of `qsort` must be a function for C to call, but this is an int\n  at test.rhom:2:1\n  2 | qsort(alloc(8), 2, 4, 7)\n    | ^\n  hint: give a function, as in `fn(window, key) { ... }`, or `none` for no function"),
-            ("read_i32(none, 0)", "error: `read_i32` needs a ptr, but it was given none\n  at test.rhom:1:1\n  1 | read_i32(none, 0)\n    | ^\n  hint: a ptr comes from a C function or from `alloc`"),
-            ("read_i32(read_ptr(alloc(8), 0), 0)", "error: `read_i32` was given the null pointer, which points at nothing\n  at test.rhom:1:1\n  1 | read_i32(read_ptr(alloc(8), 0), 0)\n    | ^\n  hint: a C function gives the null pointer when it fails; check for it with `p == none`"),
-            ("write_i32(alloc(4), 0, 1.5)", "error: `write_i32` cannot store a float as i32\n  at test.rhom:1:1\n  1 | write_i32(alloc(4), 0, 1.5)\n    | ^"),
-            ("free(3)", "error: `free` needs a ptr that `alloc` gave, but it was given an int\n  at test.rhom:1:1\n  1 | free(3)\n    | ^\n  hint: only memory from `alloc` is freed by hand; Rhom frees its own values by itself"),
-            ("fn f() { extern fn abs(n: i32) -> i32 }", "error: an `extern fn` can only be at the top level of a file, not inside a function or a block\n  at test.rhom:1:10\n  1 | fn f() { extern fn abs(n: i32) -> i32 }\n    |          ^\n  hint: declare the C function at the top of the file"),
-            ("fn f(p: ptr<void>) { p }", "error: `ptr<void>` is a type for an `extern fn` or a field of a struct only\n  at test.rhom:1:6\n  1 | fn f(p: ptr<void>) { p }\n    |      ^\n  hint: in a Rhom function leave the parameter without a type: a ptr or a function is passed as it is"),
+            ("lib m \"libm\"", "error: expected `=`, found a string\n  at test.mira:1:7\n  1 | lib m \"libm\"\n    |       ^\n  hint: a library is opened with `lib sdl = \"SDL3\"`: a name for it, then the library's name or path"),
+            ("extern fn no_such_function_xyz(a: i32) -> i32", "error: there is no C function `no_such_function_xyz` in this program or the libraries it has opened\n  at test.mira:1:1\n  1 | extern fn no_such_function_xyz(a: i32) -> i32\n    | ^\n  hint: name the library that has it: `extern fn name(...) from library`, after `lib library = \"...\"`"),
+            ("extern fn abs(n) -> i32", "error: parameter `n` of a C function needs a type\n  at test.mira:1:15\n  1 | extern fn abs(n) -> i32\n    |               ^\n  hint: write `n: i32`; the types C takes are i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, int (i64), float (f64), bool, cstr, ptr<T>, a struct whose fields have C types, and `fn(...) -> ...` for a function that C calls"),
+            ("extern fn abs(n: vec3) -> i32", "error: `vec3` cannot be passed to C by itself yet\n  at test.mira:1:15\n  1 | extern fn abs(n: vec3) -> i32\n    |               ^\n  hint: declare the parameter `ptr<f32>` and give the vector or matrix: C then gets the address of its floats; or put it in a struct"),
+            ("extern fn abs(n: i32) -> i32 from m", "error: no library is called `m` here\n  at test.mira:1:35\n  1 | extern fn abs(n: i32) -> i32 from m\n    |                                   ^\n  hint: open it first, on a line above: `lib m = \"m\"`"),
+            ("extern fn abs(n: i32) -> i32 { n }", "error: expected the end of the line, found `{`\n  at test.mira:1:30\n  1 | extern fn abs(n: i32) -> i32 { n }\n    |                              ^\n  hint: an `extern fn` has no body: the function is in the C library"),
+            ("extern fn abs(n: i32) -> i32\nfn main() { abs(\"seven\") }\nmain()", "error: argument 1 of `abs` must be an int, but this is a str\n  at test.mira:2:17\n  2 | fn main() { abs(\"seven\") }\n    |                 ^\n  hint: to read a number from text use `int(...)` or `float(...)`"),
+            ("extern fn strlen(s: cstr) -> u64\nfn main() { strlen(5) }\nmain()", "error: parameter `s` of `strlen` must be a str, but this is an int\n  at test.mira:2:13\n  2 | fn main() { strlen(5) }\n    |             ^\n  hint: C reads the text up to its end; `none` gives it a null pointer\n  backtrace:\n    [0] main       at test.mira:2:13\n    [1] top level  at test.mira:3:1"),
+            ("extern fn memset(p: ptr<void>, byte: i32, n: u64) -> ptr<void>\nmemset(\"text\", 0, 1)", "error: parameter `p` of `memset` must be a ptr, but this is a str\n  at test.mira:2:1\n  2 | memset(\"text\", 0, 1)\n    | ^\n  hint: a ptr comes from a C function, from `alloc`, or from an array, image, vector or matrix, which give the address of their elements; a struct with C types is copied for the call; `none` is the null pointer"),
+            ("extern fn qsort(base: ptr<void>, count: u64, size: u64, compare: fn(ptr<i32>, ptr<i32>) -> i32)\nqsort(alloc(8), 2, 4, fn(a) { 0 })", "error: C calls parameter `compare` of `qsort` with 2 arguments, but this function takes 1\n  at test.mira:2:1\n  2 | qsort(alloc(8), 2, 4, fn(a) { 0 })\n    | ^\n  hint: give a function with one parameter for each argument that C passes"),
+            ("extern fn qsort(base: ptr<void>, count: u64, size: u64, compare: fn(ptr<i32>, ptr<i32>) -> i32)\nqsort(alloc(8), 2, 4, 7)", "error: parameter `compare` of `qsort` must be a function for C to call, but this is an int\n  at test.mira:2:1\n  2 | qsort(alloc(8), 2, 4, 7)\n    | ^\n  hint: give a function, as in `fn(window, key) { ... }`, or `none` for no function"),
+            ("read_i32(none, 0)", "error: `read_i32` needs a ptr, but it was given none\n  at test.mira:1:1\n  1 | read_i32(none, 0)\n    | ^\n  hint: a ptr comes from a C function or from `alloc`"),
+            ("read_i32(read_ptr(alloc(8), 0), 0)", "error: `read_i32` was given the null pointer, which points at nothing\n  at test.mira:1:1\n  1 | read_i32(read_ptr(alloc(8), 0), 0)\n    | ^\n  hint: a C function gives the null pointer when it fails; check for it with `p == none`"),
+            ("write_i32(alloc(4), 0, 1.5)", "error: `write_i32` cannot store a float as i32\n  at test.mira:1:1\n  1 | write_i32(alloc(4), 0, 1.5)\n    | ^"),
+            ("free(3)", "error: `free` needs a ptr that `alloc` gave, but it was given an int\n  at test.mira:1:1\n  1 | free(3)\n    | ^\n  hint: only memory from `alloc` is freed by hand; Mira frees its own values by itself"),
+            ("fn f() { extern fn abs(n: i32) -> i32 }", "error: an `extern fn` can only be at the top level of a file, not inside a function or a block\n  at test.mira:1:10\n  1 | fn f() { extern fn abs(n: i32) -> i32 }\n    |          ^\n  hint: declare the C function at the top of the file"),
+            ("fn f(p: ptr<void>) { p }", "error: `ptr<void>` is a type for an `extern fn` or a field of a struct only\n  at test.mira:1:6\n  1 | fn f(p: ptr<void>) { p }\n    |      ^\n  hint: in a Mira function leave the parameter without a type: a ptr or a function is passed as it is"),
         ] {
             reports(&mut wrong, src, expected);
         }

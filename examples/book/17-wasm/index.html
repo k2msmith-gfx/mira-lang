@@ -2,13 +2,13 @@
 <!-- A page that runs julia.wasm, shows what it prints, and shows the
      pictures it saves. Build the program first, and serve this directory:
 
-         rhom build julia.rhom
+         mira build julia.mira
          python3 -m http.server 8000
 
      then open http://localhost:8000 -->
 <html lang="en">
 <meta charset="utf-8">
-<title>A Julia set, from Rhom</title>
+<title>A Julia set, from Mira</title>
 <style>
     body { font: 16px Helvetica, Arial, sans-serif; margin: 2em auto; max-width: 44em; padding: 0 1em; background: #fbfaf7; color: #22272e; }
     input { font: 14px Menlo, Consolas, monospace; width: 14em; padding: 0.3em; }
@@ -18,7 +18,7 @@
     img { display: block; margin: 1em 0; max-width: 100%; }
 </style>
 
-<h1>A Julia set, from Rhom</h1>
+<h1>A Julia set, from Mira</h1>
 <p>
     <label>Seed: <input id="seed" value="-0.8 0.156"></label>
     <button id="go">Run</button>

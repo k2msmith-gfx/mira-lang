@@ -434,7 +434,7 @@ pub struct Snapshot {
 wire_struct!(Snapshot { globals, structs, generics, cases, objects, runs, sources, main, stamps, quotes, libs, callbacks });
 
 /// What the bytes of a snapshot start with: it is read only by the runtime it was written for.
-const MAGIC: &[u8; 8] = b"rhom\0w02";
+const MAGIC: &[u8; 8] = b"mira\0w02";
 
 impl Snapshot {
     pub fn to_bytes(&self) -> Vec<u8> {
@@ -445,7 +445,7 @@ impl Snapshot {
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Snapshot, String> {
         if bytes.len() < MAGIC.len() || &bytes[..MAGIC.len()] != MAGIC {
-            return Err("this program was built by another version of rhom than its runtime".to_string());
+            return Err("this program was built by another version of mira than its runtime".to_string());
         }
         let bytes = bytes.to_vec();
         std::panic::catch_unwind(move || Snapshot::get(&mut Reader::new(&bytes[MAGIC.len()..]))).map_err(|_| "the description of this program is damaged".to_string())

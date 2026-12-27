@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Write lib/wgpu/wgpu.rhom from wgpu-native's headers.
+"""Write lib/wgpu/wgpu.mira from wgpu-native's headers.
 
-    python3 tools/bind_wgpu.py <include dir> lib/wgpu/wgpu.rhom [<check dir>]
+    python3 tools/bind_wgpu.py <include dir> lib/wgpu/wgpu.mira [<check dir>]
 
 <include dir> holds webgpu/webgpu.h and webgpu/wgpu.h: the `include`
 directory of nixpkgs' wgpu-native.dev. With <check dir>, also write
-sizes.c and sizes.rhom there: each prints the size of every struct, one as
-C has it and one as Rhom has it, and the two outputs should be the same.
+sizes.c and sizes.mira there: each prints the size of every struct, one as
+C has it and one as Mira has it, and the two outputs should be the same.
 
-This stands in for `rhom bind`, which is not built. It reads these two
+This stands in for `mira bind`, which is not built. It reads these two
 headers and no others.
 """
 import re, sys
 
-HEAD = """// WebGPU, the C interface to the graphics card, as a Rhom module: all of
+HEAD = """// WebGPU, the C interface to the graphics card, as a Mira module: all of
 // webgpu.h and wgpu.h from wgpu-native 27. Another file says `import wgpu`
 // and then calls `wgpu.wgpuCreateInstance(...)`.
 //
@@ -46,7 +46,7 @@ HEAD = """// WebGPU, the C interface to the graphics card, as a Rhom module: all
 //
 // A constant or a function here costs nothing until a program mentions it.
 //
-// `nix develop` puts wgpu-native where `lib` finds it (RHOM_LIBRARY_PATH).
+// `nix develop` puts wgpu-native where `lib` finds it (MIRA_LIBRARY_PATH).
 
 lib wgpu = "wgpu_native"
 
@@ -77,7 +77,7 @@ def strip(text):
     return text
 src = strip(open(H + "webgpu.h").read()) + "\n" + strip(open(H + "wgpu.h").read())
 src = src.replace("WGPU_NULLABLE", "").replace("WGPU_STRUCTURE_ATTRIBUTE", "").replace("WGPU_FUNCTION_ATTRIBUTE", "").replace("WGPU_ENUM_ATTRIBUTE","").replace("WGPU_OBJECT_ATTRIBUTE","")
-# Words that Rhom keeps for itself, which a field or a parameter cannot be called.
+# Words that Mira keeps for itself, which a field or a parameter cannot be called.
 kw = set("let var fn if else match while loop for in break continue return true false none struct import pub extern lib from as".split())
 def safe(n):
     return n + "_" if n in kw else n
@@ -106,7 +106,7 @@ PRIM = {"uint8_t":"u8","uint16_t":"u16","uint32_t":"u32","uint64_t":"u64","int8_
 done = set()
 OUT = {"WGPUStringView"}  # replaced below
 def ctype(t, given):
-    """C type text -> Rhom type. `given` is false for what C hands to a callback."""
+    """C type text -> Mira type. `given` is false for what C hands to a callback."""
     t = " ".join(t.replace("struct ", "").split())
     stars = t.count("*")
     base = t.replace("*", "").replace("const", "").strip()
@@ -157,14 +157,14 @@ STANDARD = {
     ("WGPUSamplerDescriptor", "maxAnisotropy"): "1",
 }
 stypes = dict(n_v for items in enums.values() for n_v in items if n_v[0].startswith("WGPUSType_"))
-def default(struct, field, rhom):
+def default(struct, field, mira):
     if (struct, field) in STANDARD: return STANDARD[(struct, field)]
     # A struct that goes in a chain says which struct it is.
     if field == "chain" and "WGPUSType_" + struct[4:] in stypes: return "WGPUChainedStruct(sType: %d)" % int(stypes["WGPUSType_" + struct[4:]], 0)
-    if rhom in ("f32", "f64"): return "0.0"
-    if rhom[0] in "ui" and rhom[1:].isdigit(): return "0"
-    if rhom == "cstr" or rhom.startswith("ptr<") or rhom.startswith("fn("): return "none"
-    return rhom + "()"
+    if mira in ("f32", "f64"): return "0.0"
+    if mira[0] in "ui" and mira[1:].isdigit(): return "0"
+    if mira == "cstr" or mira.startswith("ptr<") or mira.startswith("fn("): return "none"
+    return mira + "()"
 
 out = []
 sizes = []
@@ -219,4 +219,4 @@ if len(sys.argv) > 3:
         r.append('print("%s", size_of(wgpu.%s))' % (s, s))
     c.append("    return 0;\n}")
     open(sys.argv[3] + "/sizes.c", "w").write("\n".join(c) + "\n")
-    open(sys.argv[3] + "/sizes.rhom", "w").write("import wgpu\n" + "\n".join(r) + "\n")
+    open(sys.argv[3] + "/sizes.mira", "w").write("import wgpu\n" + "\n".join(r) + "\n")

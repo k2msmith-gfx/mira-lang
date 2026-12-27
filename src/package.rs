@@ -1,15 +1,15 @@
-//! Packages: a directory with a file `package.rhom` that names the package
+//! Packages: a directory with a file `package.mira` that names the package
 //! and says which other packages it needs.
 //!
 //! ```text
 //! package(
 //!     name: "orbit",
 //!     version: "0.1.0",
-//!     main: "src/orbit.rhom",
+//!     main: "src/orbit.mira",
 //!     needs: ["sdl", "wgpu", "../shapes"])
 //! ```
 //!
-//! A need without a `/` is a package that comes with Rhom (`lib/` here); any
+//! A need without a `/` is a package that comes with Mira (`lib/` here); any
 //! other is the directory of a package, from the directory of this file.
 
 use crate::ast::{Expr, ExprKind};
@@ -17,17 +17,17 @@ use crate::diag::{nearest, Diagnostic, Pos};
 use crate::parser::parse;
 use std::path::{Path, PathBuf};
 
-pub const FILE: &str = "package.rhom";
+pub const FILE: &str = "package.mira";
 
 const PARTS: [&str; 4] = ["name", "version", "main", "needs"];
 
-const EXAMPLE: &str = "a package file looks like this: `package(name: \"orbit\", version: \"0.1.0\", main: \"orbit.rhom\", needs: [\"sdl\"])`";
+const EXAMPLE: &str = "a package file looks like this: `package(name: \"orbit\", version: \"0.1.0\", main: \"orbit.mira\", needs: [\"sdl\"])`";
 
 /// What a package file says.
 pub struct Manifest {
     pub name: String,
     pub version: String,
-    /// The file that `import name` loads, and that `rhom run` starts with.
+    /// The file that `import name` loads, and that `mira run` starts with.
     pub main: Option<(String, Pos)>,
     pub needs: Vec<(String, Pos)>,
 }
@@ -106,32 +106,32 @@ pub fn read(source: &str) -> Result<Manifest, Diagnostic> {
     Ok(manifest)
 }
 
-/// A need that is a directory, not the name of a package that comes with Rhom.
+/// A need that is a directory, not the name of a package that comes with Mira.
 pub fn is_path(need: &str) -> bool {
     need.contains('/') || need.starts_with('.')
 }
 
-/// The directories where the packages that come with Rhom are looked for:
-/// `RHOM_HOME/lib`, beside the program that is running, and where Rhom was built.
+/// The directories where the packages that come with Mira are looked for:
+/// `MIRA_HOME/lib`, beside the program that is running, and where Mira was built.
 fn homes() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Some(home) = std::env::var_os("RHOM_HOME") {
+    if let Some(home) = std::env::var_os("MIRA_HOME") {
         dirs.push(PathBuf::from(home).join("lib"));
     }
     if let Some(bin) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
-        dirs.push(bin.join("../lib/rhom"));
-        dirs.push(bin.join("../share/rhom/lib"));
+        dirs.push(bin.join("../lib/mira"));
+        dirs.push(bin.join("../share/mira/lib"));
     }
     dirs.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("lib"));
     dirs
 }
 
-/// The directory of a package that comes with Rhom.
+/// The directory of a package that comes with Mira.
 pub fn bundled(name: &str) -> Option<PathBuf> {
     homes().into_iter().map(|dir| dir.join(name)).find(|dir| dir.join(FILE).is_file())
 }
 
-/// The names of the packages that come with Rhom, sorted.
+/// The names of the packages that come with Mira, sorted.
 pub fn bundled_names() -> Vec<String> {
     let mut names: Vec<String> = homes()
         .iter()

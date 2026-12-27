@@ -58,7 +58,7 @@ def build():
             checker += [255, 255, 255, 255] if (x + y) % 2 == 0 else [255, 0, 0, 255]
     texture = png(4, 4, checker)
     gltf = {
-        "asset": {"version": "2.0", "generator": "rhom tools/make_test_models.py"},
+        "asset": {"version": "2.0", "generator": "mira tools/make_test_models.py"},
         "scene": 0,
         "scenes": [{"nodes": [0, 2]}],
         "nodes": [

@@ -1,4 +1,4 @@
-# Appendix A. Rhom at a glance
+# Appendix A. Mira at a glance
 
 The language on a few pages, a line for each thing. Every line here is in a
 file under `examples/book/a-glance` and has been run; what a line gives is
@@ -6,11 +6,11 @@ after the `//`.
 
 | File | Sections |
 | --- | --- |
-| `basics.rhom` | bindings, numbers, strs, control flow |
-| `data.rhom` | functions, arrays, maps, tuples, structs, enums, patterns |
-| `world.rhom` | vectors, images, random numbers, files, time, errors, threads |
-| `modules.rhom`, `geometry.rhom` | modules and macros |
-| `precedence.rhom` | which operator binds first |
+| `basics.mira` | bindings, numbers, strs, control flow |
+| `data.mira` | functions, arrays, maps, tuples, structs, enums, patterns |
+| `world.mira` | vectors, images, random numbers, files, time, errors, threads |
+| `modules.mira`, `geometry.mira` | modules and macros |
+| `precedence.mira` | which operator binds first |
 
 ## The shape of a program
 
@@ -22,7 +22,7 @@ import geometry                 // other files first
 
 struct Point { x: float, y: float }
 
-fn main() {                     // `rhom file.rhom` calls main()
+fn main() {                     // `mira file.mira` calls main()
     print("hello")
 }
 ```
@@ -76,17 +76,17 @@ level of a file, a `var` keeps its value when the file is reloaded and a
 
 ## Strs
 
-With `let name = "Rhom"`, `let n = 3` and `let ms = 4.25678`:
+With `let name = "Mira"`, `let n = 3` and `let ms = 4.25678`:
 
 | Write | Gives |
 | --- | --- |
-| `"{name} has {name.len} bytes"` | `Rhom has 4 bytes` |
+| `"{name} has {name.len} bytes"` | `Mira has 4 bytes` |
 | `"frame {n}: {ms:.2} ms"` | `frame 3: 4.26 ms` |
 | `"a brace: \{"` | `a brace: {` |
-| `name ++ "!"` | `Rhom!` (`+` does not join text) |
+| `name ++ "!"` | `Mira!` (`+` does not join text) |
 | `name.len`, `name.chars` | `4`, `4`: bytes, characters (`"é".len` is 2, `"é".chars` is 1) |
 | `name[0]`, `name[1..3]` | `R`, `ho`: a char and a str; places count bytes |
-| `upper(name)`, `lower(name)` | `RHOM`, `rhom` |
+| `upper(name)`, `lower(name)` | `MIRA`, `mira` |
 | `name.contains("ho")`, `name.find("o")` | `true`, `2` (`-1` if not found) |
 | `starts_with(name, "Rh")`, `ends_with(name, "m")` | `true`, `true` |
 | `"a, b, c".split(", ")` | `["a", "b", "c"]` |
@@ -97,7 +97,7 @@ With `let name = "Rhom"`, `let n = 3` and `let ms = 4.25678`:
 | `ord('a')`, `chr(97)`, `"abc" < "abd"` | `97`, `a`, `true` |
 | `'a' + 1`, `'7' - '0'`, `'a' < 'b'`, `'a' ++ "b"` | `b`, `7`, `true`, `ab` |
 | `for c in "hi" { print(c) }` | `h`, then `i` |
-| `printf("%-6s\|%5.1f\|%03d\n", name, ms, n)` | `Rhom  \|  4.3\|003` |
+| `printf("%-6s\|%5.1f\|%03d\n", name, ms, n)` | `Mira  \|  4.3\|003` |
 | `format("%x", 255)` | `ff` |
 
 Between `"""` and `"""` text may run over several lines, and nothing in it has
@@ -313,7 +313,7 @@ assert(n > 0, "n must be more than 0")
 ## Modules
 
 ```
-// geometry.rhom
+// geometry.mira
 pub struct Size { w: float, h: float }
 pub fn area(s: Size) -> float { s.w * s.h }
 pub let unit = 1.0
@@ -327,8 +327,8 @@ fn helper() { "private to this file" }
 | `import geometry as geo` | `geo.area(s)` |
 | `import geometry { Size, area, twice! }` | `Size(2, 3)`, `area(s)`, `twice!(4)` |
 
-A package is a directory with a `package.rhom`; `rhom new NAME` makes one,
-and `rhom packages` lists those that come with Rhom: `gpu`, `math`, `gltf`,
+A package is a directory with a `package.mira`; `mira new NAME` makes one,
+and `mira packages` lists those that come with Mira: `gpu`, `math`, `gltf`,
 `screen`, `sdl` and `wgpu`.
 
 ## Macros
@@ -349,7 +349,7 @@ and `rhom packages` lists those that come with Rhom: `gpu`, `math`, `gltf`,
 
 ## At the prompt
 
-`rhom` alone opens a prompt on an empty image. Anything typed is evaluated;
+`mira` alone opens a prompt on an empty image. Anything typed is evaluated;
 these are the commands.
 
 | Type | For |
@@ -376,19 +376,19 @@ An error stops at the break prompt, inside the function that failed:
 | `,abort` | give up and go back to the prompt |
 | `,continue`, `,step`, `,next`, `,out` | after Ctrl-C: go on, or go on a step |
 
-## The `rhom` command
+## The `mira` command
 
 | Command | Does |
 | --- | --- |
-| `rhom` | a prompt on an empty image |
-| `rhom FILE [ARGS...]` | load a file and call `main()`; `args()` gives ARGS |
-| `rhom run [DIR] [-- ARGS...]` | run the package in a directory |
-| `rhom new NAME` | make a directory NAME with a package in it |
-| `rhom build [FILE] [-o OUT]` | compile a file, or the package here, to a WebAssembly program; run it with `wasmtime --dir=. OUT` |
-| `rhom build --native [FILE] [-o OUT]` | compile it to a program for this machine, with threads and C; run it as `./OUT` |
-| `rhom packages` | list the packages that come with Rhom |
-| `rhom -e CODE` | evaluate and print |
-| `rhom [run FILE] --serve ADDR` | also serve the REPL protocol, e.g. on `127.0.0.1:4005` |
-| `rhom [run FILE] --swank ADDR` | also serve Swank, for an editor such as rayed |
+| `mira` | a prompt on an empty image |
+| `mira FILE [ARGS...]` | load a file and call `main()`; `args()` gives ARGS |
+| `mira run [DIR] [-- ARGS...]` | run the package in a directory |
+| `mira new NAME` | make a directory NAME with a package in it |
+| `mira build [FILE] [-o OUT]` | compile a file, or the package here, to a WebAssembly program; run it with `wasmtime --dir=. OUT` |
+| `mira build --native [FILE] [-o OUT]` | compile it to a program for this machine, with threads and C; run it as `./OUT` |
+| `mira packages` | list the packages that come with Mira |
+| `mira -e CODE` | evaluate and print |
+| `mira [run FILE] --serve ADDR` | also serve the REPL protocol, e.g. on `127.0.0.1:4005` |
+| `mira [run FILE] --swank ADDR` | also serve Swank, for an editor such as rayed |
 | `--break` | stop at the break prompt on an error, also when input is not a terminal |
 | `-O` | faster code, whose locals the break prompt cannot show |

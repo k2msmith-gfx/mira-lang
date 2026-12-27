@@ -290,8 +290,8 @@ mod tests {
         // What was printed before the failure travels with the error. The report points into the
         // text that defined `area`, which was an earlier request.
         assert_eq!(
-            ask("(:op eval :id 4 :name \"scene.rhom\" :code \"print(1)\\narea(\\\"x\\\")\\nprint(2)\")"),
-            "(:id 4 :status error :message \"`*` is not defined for an int and a str\\n  at <eval>:3:4\\n  3 |  3 * r * r\\n    |    ^\\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\\n  backtrace:\\n    [0] area       at <eval>:3:4\\n    [1] top level  at scene.rhom:2:1\" :output \"1\\n\" :host-stopped #f)"
+            ask("(:op eval :id 4 :name \"scene.mira\" :code \"print(1)\\narea(\\\"x\\\")\\nprint(2)\")"),
+            "(:id 4 :status error :message \"`*` is not defined for an int and a str\\n  at <eval>:3:4\\n  3 |  3 * r * r\\n    |    ^\\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\\n  backtrace:\\n    [0] area       at <eval>:3:4\\n    [1] top level  at scene.mira:2:1\" :output \"1\\n\" :host-stopped #f)"
         );
         assert_eq!(ask("(:op parse :id 5 :code \"fn f() {\")"), "(:id 5 :status ok :framing incomplete)");
         assert_eq!(ask("(:op parse :id 5 :code \"f(1)\")"), "(:id 5 :status ok :framing complete)");

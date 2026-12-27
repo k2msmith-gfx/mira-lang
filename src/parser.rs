@@ -271,13 +271,13 @@ impl Parser {
         let ended = matches!(found, Tok::Eof | Tok::Newline);
         let value = matches!(found, Tok::Int(_) | Tok::Float(_) | Tok::Str(_) | Tok::Char(_) | Tok::Template(_) | Tok::Ident(_));
         Some(match (found, wanted, back(1)) {
-            (_, "an expression", Some(Tok::Sym("++"))) if ended => "Rhom has no `++` that adds one: write `x += 1`; `++` joins strs and arrays".into(),
-            (_, "an expression", Some(Tok::Sym("-"))) if ended && back(2) == Some(&Tok::Sym("-")) => "Rhom has no `--` that takes one away: write `x -= 1`".into(),
+            (_, "an expression", Some(Tok::Sym("++"))) if ended => "Mira has no `++` that adds one: write `x += 1`; `++` joins strs and arrays".into(),
+            (_, "an expression", Some(Tok::Sym("-"))) if ended && back(2) == Some(&Tok::Sym("-")) => "Mira has no `--` that takes one away: write `x -= 1`".into(),
             (_, "an expression", Some(Tok::Sym(op))) if ended => format!("the line ends after `{op}`, which needs a value on its right"),
-            (Tok::Sym("="), "an expression", Some(Tok::Sym(op @ ("==" | "!=")))) => format!("compare with `{op}`; Rhom has no `{op}=`, since `==` never converts one type to another"),
+            (Tok::Sym("="), "an expression", Some(Tok::Sym(op @ ("==" | "!=")))) => format!("compare with `{op}`; Mira has no `{op}=`, since `==` never converts one type to another"),
             (Tok::Sym("|"), "an expression", _) => "a function without a name is written `fn(x) { x * 2 }`".into(),
             (Tok::Sym("=>"), _, _) => "`=>` is for the cases of a `match`; a function without a name is written `fn(x) { x * 2 }`".into(),
-            (Tok::Sym("?"), _, _) => "Rhom has no `? :`, because `if` gives a value: `if x { 1 } else { 2 }`".into(),
+            (Tok::Sym("?"), _, _) => "Mira has no `? :`, because `if` gives a value: `if x { 1 } else { 2 }`".into(),
             (Tok::Sym("->" | ":"), "`=>`", _) => "each case of a `match` is written `pattern => value`".into(),
             (_, "a pattern", Some(Tok::Kw(word @ ("let" | "var")))) => format!("after `{word}` comes the new name, then `=` and its value: `{word} x = 3`"),
             (_, "a name", Some(Tok::Sym("->"))) => "after `->` comes the type of the result, as in `-> float`; with no type, leave the `->` out".into(),

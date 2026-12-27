@@ -1,9 +1,9 @@
-//! `rhom build` makes a program that does what `rhom` does with the same
+//! `mira build` makes a program that does what `mira` does with the same
 //! file: each program here is run both ways, and what the two print is
 //! compared. There are two kinds of built program: WebAssembly, and a
 //! program for this machine (`--native`).
 //!
-//! This runs the built `rhom`. For wasm it links with `wasm-ld` and the
+//! This runs the built `mira`. For wasm it links with `wasm-ld` and the
 //! result is run with `wasmtime`; both come with the `nix develop` shell.
 //! For this machine it links with `cc`. Where a tool is missing the tests
 //! that need it say so and pass.
@@ -11,8 +11,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-fn rhom() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_rhom"))
+fn mira() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_mira"))
 }
 
 /// Whether the linker and something to run a wasm program are here.
@@ -36,17 +36,17 @@ fn cc() -> bool {
 
 /// Build a file for this machine, in `dir`. Gives the build's output.
 fn build_native(dir: &Path, what: &str, out: &str) -> Output {
-    rhom().current_dir(dir).args(["build", "--native", what, "-o", out]).stdin(Stdio::null()).output().unwrap()
+    mira().current_dir(dir).args(["build", "--native", what, "-o", out]).stdin(Stdio::null()).output().unwrap()
 }
 
 fn run_native(dir: &Path, program: &str, args: &[&str]) -> Output {
     Command::new(dir.join(program)).current_dir(dir).args(args).stdin(Stdio::null()).output().unwrap()
 }
 
-/// Run a program with `rhom`, then build it for this machine and run that:
+/// Run a program with `mira`, then build it for this machine and run that:
 /// both must print the same and end the same way.
 fn same_native(dir: &Path, file: &str, program_args: &[&str]) {
-    let direct = rhom().current_dir(dir).arg(file).args(program_args).stdin(Stdio::null()).output().unwrap();
+    let direct = mira().current_dir(dir).arg(file).args(program_args).stdin(Stdio::null()).output().unwrap();
     let built = build_native(dir, file, "built-program");
     assert!(built.status.success(), "building {file} failed:\n{}", text(&built.stderr));
     let ran = run_native(dir, "built-program", program_args);
@@ -59,7 +59,7 @@ struct Work(PathBuf);
 
 impl Work {
     fn new(name: &str) -> Work {
-        let dir = std::env::temp_dir().join(format!("rhom-wasm-test-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mira-wasm-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Work(dir)
@@ -100,17 +100,17 @@ fn text(bytes: &[u8]) -> String {
 
 /// Build a file, or the package of a directory, in `dir`. Gives the build's output.
 fn build(dir: &Path, what: &str, out: &str) -> Output {
-    rhom().current_dir(dir).args(["build", what, "-o", out]).stdin(Stdio::null()).output().unwrap()
+    mira().current_dir(dir).args(["build", what, "-o", out]).stdin(Stdio::null()).output().unwrap()
 }
 
 fn run_wasm(dir: &Path, wasm: &str, args: &[&str]) -> Output {
     Command::new("wasmtime").current_dir(dir).arg("--dir=.").arg(wasm).args(args).stdin(Stdio::null()).output().unwrap()
 }
 
-/// Run a program with `rhom`, then build it and run that: both must print
+/// Run a program with `mira`, then build it and run that: both must print
 /// the same and end the same way.
-fn same_both_ways(dir: &Path, rhom_args: &[&str], what: &str, program_args: &[&str]) {
-    let direct = rhom().current_dir(dir).args(rhom_args).args(program_args).stdin(Stdio::null()).output().unwrap();
+fn same_both_ways(dir: &Path, mira_args: &[&str], what: &str, program_args: &[&str]) {
+    let direct = mira().current_dir(dir).args(mira_args).args(program_args).stdin(Stdio::null()).output().unwrap();
     let built = build(dir, what, "built.wasm");
     assert!(built.status.success(), "building {what} failed:\n{}", text(&built.stderr));
     let wasm = run_wasm(dir, "built.wasm", program_args);
@@ -210,8 +210,8 @@ fn a_built_program_does_what_the_image_does() {
         return;
     }
     let work = Work::new("parts");
-    work.write("parts.rhom", PARTS);
-    same_both_ways(&work.0, &["parts.rhom"], "parts.rhom", &["first", "second"]);
+    work.write("parts.mira", PARTS);
+    same_both_ways(&work.0, &["parts.mira"], "parts.mira", &["first", "second"]);
 }
 
 #[test]
@@ -220,12 +220,12 @@ fn the_programs_of_the_book_build() {
         return;
     }
     for (dir, files) in [
-        ("examples/book/02-values", &["numbers.rhom", "collatz.rhom", "hex.rhom"][..]),
-        ("examples/book/03-functions", &["functions.rhom"]),
-        ("examples/book/04-collections", &["arrays.rhom", "pairs.rhom", "words.rhom"]),
-        ("examples/book/05-structs", &["points.rhom"]),
-        ("examples/book/06-enums", &["expr.rhom", "optional.rhom", "tree.rhom"]),
-        ("examples/book/09-errors", &["inventory2.rhom", "root2.rhom"]),
+        ("examples/book/02-values", &["numbers.mira", "collatz.mira", "hex.mira"][..]),
+        ("examples/book/03-functions", &["functions.mira"]),
+        ("examples/book/04-collections", &["arrays.mira", "pairs.mira", "words.mira"]),
+        ("examples/book/05-structs", &["points.mira"]),
+        ("examples/book/06-enums", &["expr.mira", "optional.mira", "tree.mira"]),
+        ("examples/book/09-errors", &["inventory2.mira", "root2.mira"]),
     ] {
         let work = Work::new(&dir.replace('/', "-"));
         work.copy(dir);
@@ -242,10 +242,10 @@ fn a_package_builds() {
     }
     let work = Work::new("package");
     work.copy("examples/book/10-modules");
-    // `rhom build` with no file builds the package of the directory, as `rhom run` runs it.
+    // `mira build` with no file builds the package of the directory, as `mira run` runs it.
     let dir = work.0.join("poster");
-    let direct = rhom().current_dir(&dir).arg("run").stdin(Stdio::null()).output().unwrap();
-    let built = rhom().current_dir(&dir).arg("build").stdin(Stdio::null()).output().unwrap();
+    let direct = mira().current_dir(&dir).arg("run").stdin(Stdio::null()).output().unwrap();
+    let built = mira().current_dir(&dir).arg("build").stdin(Stdio::null()).output().unwrap();
     assert!(built.status.success(), "{}", text(&built.stderr));
     assert!(text(&built.stdout).starts_with("built poster.wasm ("), "{}", text(&built.stdout));
     let wasm = run_wasm(&dir, "poster.wasm", &[]);
@@ -259,37 +259,37 @@ fn an_error_ends_a_built_program_with_a_report() {
         return;
     }
     let work = Work::new("error");
-    work.write("shop.rhom", "let stock = [\"nails\": 3]\nfn price(item) { stock[item] * 2 }\nfn main() {\n    print(price(\"nails\"))\n    print(price(\"screws\") + lenght(\"abc\"))\n}\n");
-    assert!(build(&work.0, "shop.rhom", "shop.wasm").status.success());
+    work.write("shop.mira", "let stock = [\"nails\": 3]\nfn price(item) { stock[item] * 2 }\nfn main() {\n    print(price(\"nails\"))\n    print(price(\"screws\") + lenght(\"abc\"))\n}\n");
+    assert!(build(&work.0, "shop.mira", "shop.wasm").status.success());
     let ran = run_wasm(&work.0, "shop.wasm", &[]);
     assert_eq!(ran.status.code(), Some(1));
     assert_eq!(text(&ran.stdout), "6\n");
     let report = text(&ran.stderr);
     assert!(report.starts_with("error: "), "{report}");
-    assert!(report.starts_with("error: `*` is not defined for none and an int\n  at shop.rhom:2:30\n  2 | fn price(item) { stock[item] * 2 }\n"), "{report}");
+    assert!(report.starts_with("error: `*` is not defined for none and an int\n  at shop.mira:2:30\n  2 | fn price(item) { stock[item] * 2 }\n"), "{report}");
     assert!(report.contains("\n  hint: one side is `none`: perhaps a map has no such key"), "{report}");
-    assert!(report.contains("\n  backtrace:\n    [0] price  at shop.rhom:2:30\n    [1] main   at shop.rhom:5:11"), "{report}");
+    assert!(report.contains("\n  backtrace:\n    [0] price  at shop.mira:2:30\n    [1] main   at shop.mira:5:11"), "{report}");
 
     // A name that is not defined is found when the line runs, as in the image, with the same hint.
-    work.write("typo.rhom", "fn main() {\n    print(lenght(\"abc\"))\n}\n");
-    assert!(build(&work.0, "typo.rhom", "typo.wasm").status.success());
+    work.write("typo.mira", "fn main() {\n    print(lenght(\"abc\"))\n}\n");
+    assert!(build(&work.0, "typo.mira", "typo.wasm").status.success());
     let report = text(&run_wasm(&work.0, "typo.wasm", &[]).stderr);
-    assert!(report.starts_with("error: `lenght` is not defined\n  at typo.rhom:2:11\n"), "{report}");
+    assert!(report.starts_with("error: `lenght` is not defined\n  at typo.mira:2:11\n"), "{report}");
     assert!(report.contains("\n  hint: did you mean `length`?"), "{report}");
 
     // Run with no directory, it can open no file, and says what to do.
-    work.write("save.rhom", "fn main() {\n    write_file(\"notes.txt\", \"hello\")\n}\n");
-    assert!(build(&work.0, "save.rhom", "save.wasm").status.success());
+    work.write("save.mira", "fn main() {\n    write_file(\"notes.txt\", \"hello\")\n}\n");
+    assert!(build(&work.0, "save.mira", "save.wasm").status.success());
     let ran = Command::new("wasmtime").current_dir(&work.0).arg("save.wasm").stdin(Stdio::null()).output().unwrap();
     let report = text(&ran.stderr);
-    assert!(report.starts_with("error: \"notes.txt\" cannot be written: the program was given no directory to use\n  at save.rhom:2:5\n"), "{report}");
+    assert!(report.starts_with("error: \"notes.txt\" cannot be written: the program was given no directory to use\n  at save.mira:2:5\n"), "{report}");
     assert!(report.contains("hint: a built program sees only the directories it is given: run it as `wasmtime --dir=. program.wasm`"), "{report}");
 
-    // A mistake the compiler finds stops the build, with the report `rhom` gives.
-    work.write("wrong.rhom", "fn main() {\n    let x: int = \"three\"\n}\n");
-    let built = build(&work.0, "wrong.rhom", "wrong.wasm");
+    // A mistake the compiler finds stops the build, with the report `mira` gives.
+    work.write("wrong.mira", "fn main() {\n    let x: int = \"three\"\n}\n");
+    let built = build(&work.0, "wrong.mira", "wrong.wasm");
     assert_eq!(built.status.code(), Some(1));
-    assert!(text(&built.stderr).starts_with("error: ") && text(&built.stderr).contains("at wrong.rhom:2:"), "{}", text(&built.stderr));
+    assert!(text(&built.stderr).starts_with("error: ") && text(&built.stderr).contains("at wrong.mira:2:"), "{}", text(&built.stderr));
     assert!(!work.0.join("wrong.wasm").exists());
 }
 
@@ -300,23 +300,23 @@ fn what_a_built_program_cannot_do_is_said() {
     }
     let work = Work::new("limits");
     // There is one thread.
-    work.write("threads.rhom", "fn main() {\n    let t = spawn(fn() { 6 * 7 })\n    print(join(t))\n}\n");
-    assert!(build(&work.0, "threads.rhom", "threads.wasm").status.success());
+    work.write("threads.mira", "fn main() {\n    let t = spawn(fn() { 6 * 7 })\n    print(join(t))\n}\n");
+    assert!(build(&work.0, "threads.mira", "threads.wasm").status.success());
     let ran = run_wasm(&work.0, "threads.wasm", &[]);
     let report = text(&ran.stderr);
     assert_eq!(ran.status.code(), Some(1));
-    assert!(report.starts_with("error: `spawn` needs another thread, and a program built for wasm has only one\n  at threads.rhom:2:13\n"), "{report}");
+    assert!(report.starts_with("error: `spawn` needs another thread, and a program built for wasm has only one\n  at threads.mira:2:13\n"), "{report}");
     assert!(report.contains("hint: `parallel_for` and `pmap` work there"), "{report}");
 
     // There is no image to ask.
-    work.write("ask.rhom", "/// Twice x.\nfn double(x) { x * 2 }\nfn main() {\n    print(doc(double))\n}\n");
-    assert!(build(&work.0, "ask.rhom", "ask.wasm").status.success());
+    work.write("ask.mira", "/// Twice x.\nfn double(x) { x * 2 }\nfn main() {\n    print(doc(double))\n}\n");
+    assert!(build(&work.0, "ask.mira", "ask.wasm").status.success());
     let report = text(&run_wasm(&work.0, "ask.wasm", &[]).stderr);
-    assert!(report.starts_with("error: `doc` asks the image, and a built program has none\n  at ask.rhom:4:11\n"), "{report}");
+    assert!(report.starts_with("error: `doc` asks the image, and a built program has none\n  at ask.mira:4:11\n"), "{report}");
 
     // C is not called yet: the build says so, at the declaration's use.
-    work.write("c.rhom", "extern fn abs(n: i32) -> i32\nfn main() {\n    print(abs(-3))\n}\n");
-    let built = build(&work.0, "c.rhom", "c.wasm");
+    work.write("c.mira", "extern fn abs(n: i32) -> i32\nfn main() {\n    print(abs(-3))\n}\n");
+    let built = build(&work.0, "c.mira", "c.wasm");
     assert_eq!(built.status.code(), Some(1));
     assert!(text(&built.stderr).starts_with("error: `abs` is a C function, and a program built for wasm cannot call C yet\n"), "{}", text(&built.stderr));
 }
@@ -329,9 +329,9 @@ fn a_native_program_does_what_the_image_does() {
         return;
     }
     let work = Work::new("native-parts");
-    work.write("parts.rhom", PARTS);
-    same_native(&work.0, "parts.rhom", &["first", "second"]);
-    for (dir, files) in [("examples/book/06-enums", &["expr.rhom", "tree.rhom"][..]), ("examples/book/09-errors", &["inventory2.rhom"])] {
+    work.write("parts.mira", PARTS);
+    same_native(&work.0, "parts.mira", &["first", "second"]);
+    for (dir, files) in [("examples/book/06-enums", &["expr.mira", "tree.mira"][..]), ("examples/book/09-errors", &["inventory2.mira"])] {
         let work = Work::new(&format!("native-{}", dir.replace('/', "-")));
         work.copy(dir);
         for file in files {
@@ -339,7 +339,7 @@ fn a_native_program_does_what_the_image_does() {
         }
     }
     // The program's name is the file's, and the build says how to run it.
-    let built = rhom().current_dir(&work.0).args(["build", "--native", "parts.rhom"]).output().unwrap();
+    let built = mira().current_dir(&work.0).args(["build", "--native", "parts.mira"]).output().unwrap();
     assert!(text(&built.stdout).starts_with("built parts (") && text(&built.stdout).ends_with("run it with `./parts`\n"), "{}", text(&built.stdout));
     assert!(work.0.join("parts").is_file());
 }
@@ -351,10 +351,10 @@ fn a_native_program_has_threads() {
     }
     let work = Work::new("native-threads");
     work.write(
-        "threads.rhom",
+        "threads.mira",
         "fn main() {\n    let workers = [1, 2, 3].map(fn(n) { spawn(fn() { n * n }) })\n    print(workers.map(fn(t) { join(t) }))\n    let ch = channel()\n    let t = spawn(fn() { send(ch, \"sent\") })\n    print(recv(ch))\n    join(t)\n    print(pmap([1, 2, 3, 4], fn(x) { x * 10 }))\n}\n",
     );
-    same_native(&work.0, "threads.rhom", &[]);
+    same_native(&work.0, "threads.mira", &[]);
     let ran = run_native(&work.0, "built-program", &[]);
     assert_eq!(text(&ran.stdout), "[1, 4, 9]\nsent\n[10, 20, 30, 40]\n");
 }
@@ -367,12 +367,12 @@ fn a_native_program_calls_c() {
     // The book's chapter on C: functions of the C library, a function that C calls back, structs by value.
     let work = Work::new("native-c");
     work.copy("examples/book/13-c");
-    // (`libc.rhom` also asks the image for a signature, which a built program cannot.)
-    for file in ["sort.rhom", "structs.rhom"] {
+    // (`libc.mira` also asks the image for a signature, which a built program cannot.)
+    for file in ["sort.mira", "structs.mira"] {
         same_native(&work.0, file, &[]);
     }
-    work.write("text.rhom", "extern fn strlen(s: cstr) -> u64\nextern fn abs(n: i32) -> i32\nextern fn toupper(c: i32) -> i32\nextern fn getenv(name: cstr) -> cstr\nfn main() {\n    print(strlen(\"hello\"), abs(-7), chr(toupper(97)), getenv(\"RHOM_NOT_SET_ANYWHERE\"))\n}\n");
-    same_native(&work.0, "text.rhom", &[]);
+    work.write("text.mira", "extern fn strlen(s: cstr) -> u64\nextern fn abs(n: i32) -> i32\nextern fn toupper(c: i32) -> i32\nextern fn getenv(name: cstr) -> cstr\nfn main() {\n    print(strlen(\"hello\"), abs(-7), chr(toupper(97)), getenv(\"MIRA_NOT_SET_ANYWHERE\"))\n}\n");
+    same_native(&work.0, "text.mira", &[]);
 
     // A library of the program's own, opened with `lib`: a struct in and out, and a callback kept by C.
     work.write(
@@ -383,12 +383,12 @@ fn a_native_program_calls_c() {
     let made = Command::new("cc").current_dir(&work.0).args(["-shared", "-fPIC", "-o", library, "tiny.c"]).output().unwrap();
     assert!(made.status.success(), "{}", text(&made.stderr));
     work.write(
-        "tiny.rhom",
+        "tiny.mira",
         &format!(
             "lib tiny = \"./{library}\"\nstruct Pair {{ x: f64, y: f64 }}\nextern fn tiny_swap(p: Pair) -> Pair from tiny\nextern fn tiny_keep(step: fn(i32) -> i32) from tiny\nextern fn tiny_run(n: i32) -> i32 from tiny\nfn add_three(n) {{ n + 3 }}\nfn main() {{\n    let p = tiny_swap(Pair(1.5, 2.5))\n    print(p.x, p.y)\n    tiny_keep(add_three)\n    print(tiny_run(10))\n}}\n"
         ),
     );
-    same_native(&work.0, "tiny.rhom", &[]);
+    same_native(&work.0, "tiny.mira", &[]);
     assert_eq!(text(&run_native(&work.0, "built-program", &[]).stdout), "2.5 1.5\n16\n");
 
     // Without its library the program says which one it wants, before it runs anything.
@@ -397,7 +397,7 @@ fn a_native_program_calls_c() {
     assert_eq!(ran.status.code(), Some(1));
     assert_eq!(text(&ran.stdout), "");
     let report = text(&ran.stderr);
-    assert!(report.starts_with(&format!("error: the library \"./{library}\" was not found\n  hint: looked for ./{library}; put it beside the program, or add its directory to RHOM_LIBRARY_PATH")), "{report}");
+    assert!(report.starts_with(&format!("error: the library \"./{library}\" was not found\n  hint: looked for ./{library}; put it beside the program, or add its directory to MIRA_LIBRARY_PATH")), "{report}");
 }
 
 #[test]
@@ -408,13 +408,13 @@ fn a_native_program_gives_c_only_so_many_functions() {
     let work = Work::new("native-pool");
     // A function written where it is given is a new one each time round: the 65th has no trampoline left.
     work.write(
-        "many.rhom",
+        "many.mira",
         "extern fn qsort(base: ptr<void>, n: u64, size: u64, compare: fn(ptr<void>, ptr<void>) -> i32)\nfn order(a, b) { read_i64(a, 0) - read_i64(b, 0) }\nfn main() {\n    let xs = [3, 1, 2]\n    for i in 0..100 { qsort(xs, 3, 8, order) }\n    print(xs)\n    for i in 0..100 {\n        qsort(xs, 3, 8, fn(a, b) { read_i64(b, 0) - read_i64(a, 0) + i * 0 })\n    }\n}\n",
     );
-    assert!(build_native(&work.0, "many.rhom", "many").status.success());
+    assert!(build_native(&work.0, "many.mira", "many").status.success());
     let ran = run_native(&work.0, "many", &[]);
     assert_eq!(text(&ran.stdout), "[1, 2, 3]\n");
     let report = text(&ran.stderr);
-    assert!(report.starts_with("error: parameter `compare` of `qsort` was given a function, and a built program can give C at most 64 different functions of one kind\n  at many.rhom:8:9\n"), "{report}");
+    assert!(report.starts_with("error: parameter `compare` of `qsort` was given a function, and a built program can give C at most 64 different functions of one kind\n  at many.mira:8:9\n"), "{report}");
     assert!(report.contains("hint: define the function once, with `fn name`, and give that each time"), "{report}");
 }

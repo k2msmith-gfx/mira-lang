@@ -1,7 +1,7 @@
 # 8. Types for speed
 
 Until now you have written types on struct fields and on the parameters
-that pick a definition, and almost nowhere else. Rhom has let you. This
+that pick a definition, and almost nowhere else. Mira has let you. This
 chapter is about what a type costs and what it buys.
 
 You take the Mandelbrot program from chapter 7 and make it fifty times
@@ -15,7 +15,7 @@ The programs are in `examples/book/08-types`.
 A value with no declared type is an `any`. It carries a tag that says what
 it is, an int or a str or a `Complex`, and every operation on it reads the
 tag first. That is how `fn add(a, b) { a + b }` can add ints, floats and
-vectors (`types.rhom`):
+vectors (`types.mira`):
 
 ```
 // No types: this works on anything that has a `+`.
@@ -167,7 +167,7 @@ error: `i32` is a type for an `extern fn` or a field of a struct only
   at <repl>:1:1
   1 | let n: i32 = 5
     | ^
-  hint: here write `int`: Rhom has one kind of int, and `i32` says how C stores it
+  hint: here write `int`: Mira has one kind of int, and `i32` says how C stores it
 ```
 
 The vector types are the exception worth knowing: the parts of a `vec2`,
@@ -261,7 +261,7 @@ error: the result of a `fn(int) -> int` must be an int, but this is a str
   hint: to read a number from text use `int(...)` or `float(...)`
 ```
 
-The rest of `types.rhom` uses all of these:
+The rest of `types.mira` uses all of these:
 
 ```
 fn main() {
@@ -302,7 +302,7 @@ time is one `clock()` taken from another. At the prompt, `,time` runs an
 expression and says how long it ran:
 
 ```
-main> ,load examples/book/08-types/mandel4.rhom
+main> ,load examples/book/08-types/mandel4.mira
 View
 escape
 palette
@@ -334,7 +334,7 @@ Three habits make the numbers worth having:
 
 ## Step 1: where chapter 7 left it
 
-`mandel1.rhom` is chapter 7's `mandelbrot.rhom`. Its operators are typed,
+`mandel1.mira` is chapter 7's `mandelbrot.mira`. Its operators are typed,
 because that is how `+` knows it is for a `Complex`, and nothing else is:
 
 ```
@@ -358,7 +358,7 @@ and `c` are and which `*` and `+` are for them.
 
 ## Step 2: types on every function
 
-`mandel2.rhom` changes only the first lines of four functions:
+`mandel2.mira` changes only the first lines of four functions:
 
 ```
 fn point(v: View, img: image, x: int, y: int) -> Complex {
@@ -390,7 +390,7 @@ objects.
 
 ## Step 3: two floats
 
-A complex number is two floats, so keep two floats. `mandel3.rhom` writes
+A complex number is two floats, so keep two floats. `mandel3.mira` writes
 the multiplication out by hand:
 
 ```
@@ -451,7 +451,7 @@ it. Everywhere else, the `Complex` of chapter 7 is still the better code.
 ## Step 4: measure the parts
 
 Fifty milliseconds. Is `escape` now the whole cost? Do not guess.
-`parts.rhom` times the two halves of the inner loop apart, each over as
+`parts.mira` times the two halves of the inner loop apart, each over as
 many calls as the picture has pixels:
 
 ```
@@ -507,7 +507,7 @@ reading the program, which is the point of measuring.
 
 The cure is not to make `palette` faster. It is to call it less. A count
 is a whole number from 0 to `limit`, so there are only `limit + 1` colours
-in the whole picture. Work them out once (`mandel4.rhom`):
+in the whole picture. Work them out once (`mandel4.mira`):
 
 ```
 /// The colour of every count from 0 to `limit`: a [vec3] is packed, twelve
@@ -546,8 +546,8 @@ same file, byte for byte.
 
 ## Step 5: a vec2, and a step back
 
-A complex number is two floats, and Rhom has a type that is two floats
-with `+` built in: `vec2`. `mandel5.rhom` gets back most of what step 3
+A complex number is two floats, and Mira has a type that is two floats
+with `+` built in: `vec2`. `mandel5.mira` gets back most of what step 3
 gave up in looks:
 
 ```
@@ -598,12 +598,12 @@ nor the more exact one, and only running both said so.
 | 4 | the colours from a `[vec3]` table | 13 ms | 50 times |
 | 5 | a `vec2` in place of two floats | 18 ms | 36 times |
 
-One line more. Rhom keeps a record of each function's local variables so
+One line more. Mira keeps a record of each function's local variables so
 that the break prompt can show them when something goes wrong (chapter 9).
-`rhom -O` compiles without it:
+`mira -O` compiles without it:
 
 ```
-$ rhom -O examples/book/08-types/mandel4.rhom
+$ mira -O examples/book/08-types/mandel4.mira
 drawn in 0.006 s
 ```
 
@@ -625,16 +625,16 @@ What to take from the table:
 
 ## Try it
 
-1. In `mandel2.rhom`, take the types off `palette` only and time it again.
+1. In `mandel2.mira`, take the types off `palette` only and time it again.
    Then put them back and take them off `escape` only. Which function was
    worth typing?
-2. `mandel4.rhom` draws with a limit of 100. Time it at 1000 and at 10000.
+2. `mandel4.mira` draws with a limit of 100. Time it at 1000 and at 10000.
    The time does not grow tenfold each time. Why not? (Which pixels use
    the whole limit?)
 3. Write `fn mean(xs: [float]) -> float?` that gives `none` for an empty
    array, and call it with `[]`, with `[1.5, 2.5]` and with `[1, 2]`. Read
    the error for the last one and fix the call.
-4. In `mandel5.rhom` and in `mandel4.rhom`, set the view to a width of
+4. In `mandel5.mira` and in `mandel4.mira`, set the view to a width of
    `0.0001` around `-0.7453 + 0.1127i` with a limit of 1000. Look at the
    two pictures side by side.
 5. Change `var sum = 0.0` in `total` to `var sum = 0`, read what the

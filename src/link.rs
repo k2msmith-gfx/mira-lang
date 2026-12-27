@@ -1,4 +1,4 @@
-//! `rhom build`: a program as one file that runs without rhom.
+//! `mira build`: a program as one file that runs without mira.
 //!
 //! The program is loaded in an image that keeps the code it compiles
 //! (`aot`). That code, every piece of it, becomes one LLVM module here,
@@ -6,7 +6,7 @@
 //! objects the code refers to (`frozen`), the table their addresses go in,
 //! and the entries of the pieces in the order they ran. LLVM compiles the
 //! module for the target, and a linker joins the result to the runtime,
-//! which was built for the same target when rhom was (build.rs).
+//! which was built for the same target when mira was (build.rs).
 //!
 //! For wasm the target is `wasm32-wasip1` and the linker `wasm-ld`: the
 //! file is a WASI program, which `wasmtime program.wasm` runs, and so does
@@ -41,20 +41,20 @@ pub struct Built {
     pub target: For,
 }
 
-/// The runtime, built for wasm with rhom itself; empty if that build was
-/// not possible (build.rs says why when rhom is built).
-const RUNTIME: &[u8] = include_bytes!(env!("RHOM_WASM_RUNTIME"));
+/// The runtime, built for wasm with mira itself; empty if that build was
+/// not possible (build.rs says why when mira is built).
+const RUNTIME: &[u8] = include_bytes!(env!("MIRA_WASM_RUNTIME"));
 /// The C library the runtime needs, which comes with the Rust toolchain that built it.
-const LIBC: &[u8] = include_bytes!(env!("RHOM_WASM_LIBC"));
-const NO_RUNTIME: &str = env!("RHOM_WASM_RUNTIME_MISSING");
+const LIBC: &[u8] = include_bytes!(env!("MIRA_WASM_LIBC"));
+const NO_RUNTIME: &str = env!("MIRA_WASM_RUNTIME_MISSING");
 /// The runtime built for this machine, and what the linker must be told for it.
-const NATIVE_RUNTIME: &[u8] = include_bytes!(env!("RHOM_NATIVE_RUNTIME"));
-const NATIVE_LIBS: &str = env!("RHOM_NATIVE_LIBS");
-const NO_NATIVE_RUNTIME: &str = env!("RHOM_NATIVE_RUNTIME_MISSING");
+const NATIVE_RUNTIME: &[u8] = include_bytes!(env!("MIRA_NATIVE_RUNTIME"));
+const NATIVE_LIBS: &str = env!("MIRA_NATIVE_LIBS");
+const NO_NATIVE_RUNTIME: &str = env!("MIRA_NATIVE_RUNTIME_MISSING");
 
 const TRIPLE: &str = "wasm32-wasip1";
 /// The space for the stack of a built program. Deep recursion needs it: each
-/// call of a Rhom function keeps its frame record and its values there.
+/// call of a Mira function keeps its frame record and its values there.
 const STACK_BYTES: u64 = 8 << 20;
 
 /// The trampolines of a program that may give functions to C: for each
@@ -66,9 +66,9 @@ fn trampolines<'c>(program: &Module<'c>, callbacks: &[CSig]) -> Result<(), Strin
     let ptr_t = ctx.ptr_type(AddressSpace::default());
     let count = callbacks.len() * ffi::POOL;
     let room = i64t.array_type(count.max(1) as u32);
-    let slots = program.add_global(room, None, "rhom_callback_slots");
+    let slots = program.add_global(room, None, "mira_callback_slots");
     slots.set_initializer(&room.const_zero());
-    let run = program.add_function("rhom_callback_run", i64t.fn_type(&[i64t.into(), ptr_t.into(), ptr_t.into()], false), None);
+    let run = program.add_function("mira_callback_run", i64t.fn_type(&[i64t.into(), ptr_t.into(), ptr_t.into()], false), None);
     let mut code = Vec::with_capacity(count);
     for (kind, sig) in callbacks.iter().enumerate() {
         for i in 0..ffi::POOL {
@@ -76,7 +76,7 @@ fn trampolines<'c>(program: &Module<'c>, callbacks: &[CSig]) -> Result<(), Strin
             let f = ffi::trampoline_into(
                 ctx,
                 program,
-                &format!("rhom_trampoline_{kind}_{i}"),
+                &format!("mira_trampoline_{kind}_{i}"),
                 sig,
                 |b| {
                     let slot = unsafe { b.build_in_bounds_gep(i64t, slots.as_pointer_value(), &[i64t.const_int(at, false)], "slot") }.map_err(|e| e.to_string())?;
@@ -92,7 +92,7 @@ fn trampolines<'c>(program: &Module<'c>, callbacks: &[CSig]) -> Result<(), Strin
         code.push(ptr_t.const_null());
     }
     let table = ptr_t.const_array(&code);
-    let global = program.add_global(table.get_type(), None, "rhom_callback_code");
+    let global = program.add_global(table.get_type(), None, "mira_callback_code");
     global.set_initializer(&table);
     global.set_constant(true);
     Ok(())
@@ -121,21 +121,21 @@ fn object(built: &Built) -> Result<Vec<u8>, String> {
     }
     let bytes = built.snapshot.to_bytes();
     let text = ctx.const_string(&bytes, false);
-    constant(&program, "rhom_snapshot", text.into());
-    constant(&program, "rhom_snapshot_len", i64t.const_int(bytes.len() as u64, false).into());
+    constant(&program, "mira_snapshot", text.into());
+    constant(&program, "mira_snapshot_len", i64t.const_int(bytes.len() as u64, false).into());
     let entries = built
         .entries
         .iter()
         .map(|symbol| program.get_function(symbol).map(|f| f.as_global_value().as_pointer_value()).ok_or_else(|| format!("the code of `{symbol}` was not kept")))
         .collect::<Result<Vec<_>, String>>()?;
     let array = ptr_t.const_array(&entries);
-    constant(&program, "rhom_entries", array.into());
-    constant(&program, "rhom_entries_len", i64t.const_int(entries.len() as u64, false).into());
+    constant(&program, "mira_entries", array.into());
+    constant(&program, "mira_entries_len", i64t.const_int(entries.len() as u64, false).into());
     // The table: the code declares it with no length, and here it is.
     let room = i64t.array_type(built.snapshot.objects.len().max(1) as u32);
     let table = match program.get_global(rtabi::OBJECTS) {
         Some(declared) => {
-            let table = program.add_global(room, None, "rhom_objects_made");
+            let table = program.add_global(room, None, "mira_objects_made");
             declared.as_pointer_value().replace_all_uses_with(table.as_pointer_value());
             unsafe { declared.delete() };
             table.set_name(rtabi::OBJECTS);
@@ -166,9 +166,9 @@ fn object(built: &Built) -> Result<Vec<u8>, String> {
     Ok(object.as_slice().to_vec())
 }
 
-/// `wasm-ld`, which links wasm: the one `RHOM_WASM_LD` names, or the one in the path.
+/// `wasm-ld`, which links wasm: the one `MIRA_WASM_LD` names, or the one in the path.
 fn linker() -> PathBuf {
-    std::env::var_os("RHOM_WASM_LD").map_or_else(|| PathBuf::from("wasm-ld"), PathBuf::from)
+    std::env::var_os("MIRA_WASM_LD").map_or_else(|| PathBuf::from("wasm-ld"), PathBuf::from)
 }
 
 /// A directory for the files that the linker reads, removed when the build ends.
@@ -176,7 +176,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new() -> Result<Scratch, String> {
-        let dir = std::env::temp_dir().join(format!("rhom-build-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mira-build-{}", std::process::id()));
         std::fs::create_dir_all(&dir).map_err(|e| format!("the directory {} cannot be made: {e}", dir.display()))?;
         Ok(Scratch(dir))
     }
@@ -195,20 +195,20 @@ impl Drop for Scratch {
 }
 
 /// The C compiler, which links a program for this machine: the one
-/// `RHOM_CC` names, or `cc`.
+/// `MIRA_CC` names, or `cc`.
 fn cc() -> PathBuf {
-    std::env::var_os("RHOM_CC").map_or_else(|| PathBuf::from("cc"), PathBuf::from)
+    std::env::var_os("MIRA_CC").map_or_else(|| PathBuf::from("cc"), PathBuf::from)
 }
 
 /// Build a program for this machine.
 fn build_native(built: &Built, out: &Path) -> Result<(), String> {
     let scratch = Scratch::new()?;
-    let runtime = match std::env::var_os("RHOM_NATIVE_RUNTIME") {
+    let runtime = match std::env::var_os("MIRA_NATIVE_RUNTIME") {
         Some(path) => PathBuf::from(path),
         None if NATIVE_RUNTIME.is_empty() => {
-            return Err(format!("this rhom was built without the runtime for this machine, so it cannot build a program for it ({NO_NATIVE_RUNTIME})\n  hint: build rhom again, and read what the build says about the runtime"));
+            return Err(format!("this mira was built without the runtime for this machine, so it cannot build a program for it ({NO_NATIVE_RUNTIME})\n  hint: build mira again, and read what the build says about the runtime"));
         }
-        None => scratch.file("librhom_runtime.a", NATIVE_RUNTIME)?,
+        None => scratch.file("libmira_runtime.a", NATIVE_RUNTIME)?,
     };
     let program = scratch.file("program.o", &object(built)?)?;
     let cc = cc();
@@ -221,7 +221,7 @@ fn build_native(built: &Built, out: &Path) -> Result<(), String> {
         Ok(output) => output,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err(format!(
-                "`{}`, the C compiler that links a program, was not found\n  hint: on a Mac, `xcode-select --install` installs one; rhom's `nix develop` shell has one. `RHOM_CC` can name one that is somewhere else",
+                "`{}`, the C compiler that links a program, was not found\n  hint: on a Mac, `xcode-select --install` installs one; mira's `nix develop` shell has one. `MIRA_CC` can name one that is somewhere else",
                 cc.display()
             ));
         }
@@ -239,13 +239,13 @@ pub fn build(built: &Built, out: &Path) -> Result<(), String> {
         return build_native(built, out);
     }
     let scratch = Scratch::new()?;
-    // The runtime that was built with rhom, or another, for trying one out.
-    let runtime = match std::env::var_os("RHOM_WASM_RUNTIME") {
+    // The runtime that was built with mira, or another, for trying one out.
+    let runtime = match std::env::var_os("MIRA_WASM_RUNTIME") {
         Some(path) => PathBuf::from(path),
         None if RUNTIME.is_empty() || LIBC.is_empty() => {
-            return Err(format!("this rhom was built without the runtime for wasm, so it cannot build a program ({NO_RUNTIME})\n  hint: add the target with `rustup target add wasm32-wasip1`, then build rhom again"));
+            return Err(format!("this mira was built without the runtime for wasm, so it cannot build a program ({NO_RUNTIME})\n  hint: add the target with `rustup target add wasm32-wasip1`, then build mira again"));
         }
-        None => scratch.file("librhom_runtime.a", RUNTIME)?,
+        None => scratch.file("libmira_runtime.a", RUNTIME)?,
     };
     let libc = scratch.file("libc.a", LIBC)?;
     let program = scratch.file("program.o", &object(built)?)?;
@@ -268,7 +268,7 @@ pub fn build(built: &Built, out: &Path) -> Result<(), String> {
         Ok(output) => output,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return Err(format!(
-                "`{}`, which links a wasm program, was not found\n  hint: it is part of LLVM's lld; rhom's `nix develop` shell has it. `RHOM_WASM_LD` can name one that is somewhere else",
+                "`{}`, which links a wasm program, was not found\n  hint: it is part of LLVM's lld; mira's `nix develop` shell has it. `MIRA_WASM_LD` can name one that is somewhere else",
                 linker.display()
             ));
         }

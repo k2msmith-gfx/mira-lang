@@ -11,7 +11,7 @@
     <rect x="28" y="32" width="454" height="22" rx="3" fill="#fbe6d3"/>
     <text x="34" y="48">error: `*` is not defined for none and a float</text>
     <rect x="28" y="58" width="454" height="22" rx="3" fill="#dbe8f6"/>
-    <text x="34" y="74">  at inventory.rhom:19:11</text>
+    <text x="34" y="74">  at inventory.mira:19:11</text>
     <rect x="28" y="84" width="454" height="40" rx="3" fill="#dbe8f6"/>
     <text x="34" y="100">  19 |     count * price</text>
     <text x="34" y="117">     |           ^</text>
@@ -21,9 +21,9 @@
     <text x="34" y="178">  value, or an `if` has no `else`</text>
     <rect x="28" y="188" width="454" height="84" rx="3" fill="#f0f0ee"/>
     <text x="34" y="204">  backtrace:</text>
-    <text x="34" y="221">    [0] value      at inventory.rhom:19:11</text>
-    <text x="34" y="238">    [1] total      at inventory.rhom:25:16</text>
-    <text x="34" y="255">    [2] main       at inventory.rhom:31:17</text>
+    <text x="34" y="221">    [0] value      at inventory.mira:19:11</text>
+    <text x="34" y="238">    [1] total      at inventory.mira:25:16</text>
+    <text x="34" y="255">    [2] main       at inventory.mira:31:17</text>
   </g>
 
   <line x1="518" y1="43" x2="494" y2="43" stroke="#22272e" stroke-width="1.5" marker-end="url(#arrow)"/>

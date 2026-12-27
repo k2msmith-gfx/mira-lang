@@ -1,0 +1,263 @@
+// An image in a window, in one call. This package opens a window with
+// SDL3 and copies an image to it, so a program that makes a picture can
+// be watched while it works. A whole program:
+//
+//     import screen
+//
+//     fn main() {
+//         let img = image(480, 320)
+//         while screen.show(img) {
+//             let t = screen.time()
+//             for y in 0..img.height {
+//                 for x in 0..img.width {
+//                     img[x, y] = vec3(x / 480.0, y / 320.0, 0.5 + 0.5 * sin(t))
+//                 }
+//             }
+//         }
+//     }
+//
+// `show` opens the window the first time it is called, and from then on
+// copies the image to it. It is false once the window has been closed,
+// with its close button or with Esc.
+//
+// A program that draws one picture and is done calls `show` and then
+// `wait`, which keeps the window up until it is closed. One that takes
+// long over a picture calls `show` now and then, after every row, say,
+// and the picture fills in as it is made.
+//
+// At the prompt the window stays open after the program has returned:
+// define a function again, call `main()`, and the same window has the new
+// picture.
+//
+// There is one window. The colours are shown as `save` writes them: each
+// part from 0 to 1, with nothing done to them.
+
+import sdl
+
+// Keys, for `key` and `pressed`. The letters and the digits are in order:
+// `KEY_A + 2` is C. They are the numbers the package `gpu` has.
+pub let KEY_A = 4
+pub let KEY_B = 5
+pub let KEY_C = 6
+pub let KEY_D = 7
+pub let KEY_E = 8
+pub let KEY_F = 9
+pub let KEY_G = 10
+pub let KEY_H = 11
+pub let KEY_I = 12
+pub let KEY_J = 13
+pub let KEY_K = 14
+pub let KEY_L = 15
+pub let KEY_M = 16
+pub let KEY_N = 17
+pub let KEY_O = 18
+pub let KEY_P = 19
+pub let KEY_Q = 20
+pub let KEY_R = 21
+pub let KEY_S = 22
+pub let KEY_T = 23
+pub let KEY_U = 24
+pub let KEY_V = 25
+pub let KEY_W = 26
+pub let KEY_X = 27
+pub let KEY_Y = 28
+pub let KEY_Z = 29
+pub let KEY_1 = 30
+pub let KEY_0 = 39
+pub let KEY_RETURN = 40
+pub let KEY_ESCAPE = 41
+pub let KEY_TAB = 43
+pub let KEY_SPACE = 44
+pub let KEY_RIGHT = 79
+pub let KEY_LEFT = 80
+pub let KEY_DOWN = 81
+pub let KEY_UP = 82
+pub let KEY_CONTROL = 224
+pub let KEY_SHIFT = 225
+
+// The window, and its size as it was opened. `none` while none is open.
+var window = none
+var wide = 0
+var high = 0
+
+// The image shown last, for `wait` and for `mouse`.
+var shown = none
+
+// Input and time.
+var event = none
+var keys = [int](512, 0)
+var struck = []
+var buttons = [int](8, 0)
+var mouse_x = 0.0
+var mouse_y = 0.0
+var closing = false
+var began = 0
+var now = 0.0
+var took = 0.0
+
+fn say(text) {
+    print("screen: " ++ text)
+}
+
+fn open(img, title, scale) {
+    if !sdl.SDL_Init(sdl.SDL_INIT_VIDEO) {
+        say("SDL would not start: " ++ sdl.SDL_GetError())
+        return false
+    }
+    wide = max(int(img.width * scale), 1)
+    high = max(int(img.height * scale), 1)
+    window = sdl.SDL_CreateWindow(title, wide, high, 0)
+    if window == none {
+        say("the window could not be opened: " ++ sdl.SDL_GetError())
+        sdl.SDL_Quit()
+        return false
+    }
+    event = alloc(128)
+    for i in 0..keys.len { keys[i] = 0 }
+    for i in 0..buttons.len { buttons[i] = 0 }
+    struck = []
+    closing = false
+    began = sdl.SDL_GetTicks()
+    now = 0.0
+    took = 0.0
+    true
+}
+
+/// Close the window. `show` opens it again.
+pub fn close() {
+    if window == none { return none }
+    free(event)
+    sdl.close_window(window)
+    sdl.SDL_Quit()
+    event = none
+    window = none
+    shown = none
+    none
+}
+
+/// What Mira calls while it waits for the programmer, at the prompt or
+/// after an error: the window's events are read, so that it stays alive,
+/// and pressing its close button closes it.
+fn waiting() {
+    if !sdl.keep_alive() { return none }
+    let asked = sdl.close_requested()
+    if asked == none { return none }
+    if window != none { close() } else { sdl.close_window(asked) }
+}
+
+while_waiting(waiting)
+
+// Read what the keys and the mouse did since the last `show`.
+fn events() {
+    struck = []
+    while sdl.SDL_PollEvent(event) {
+        let kind = read_i32(event, 0)
+        if kind == sdl.SDL_EVENT_QUIT || kind == sdl.SDL_EVENT_WINDOW_CLOSE_REQUESTED {
+            closing = true
+        } else if kind == sdl.SDL_EVENT_KEY_DOWN || kind == sdl.SDL_EVENT_KEY_UP {
+            let code = read_i32(event, 6)
+            let down = kind == sdl.SDL_EVENT_KEY_DOWN
+            if code >= 0 && code < 512 {
+                // A key held down says so again and again; it was pressed once.
+                if down && keys[code] == 0 { push(struck, code) }
+                keys[code] = if down { 1 } else { 0 }
+            }
+            if down && code == KEY_ESCAPE { closing = true }
+        } else if kind == sdl.SDL_EVENT_MOUSE_MOTION {
+            mouse_x = read_f32(event, 7)
+            mouse_y = read_f32(event, 8)
+        } else if kind == sdl.SDL_EVENT_MOUSE_BUTTON_DOWN || kind == sdl.SDL_EVENT_MOUSE_BUTTON_UP {
+            let which = read_u8(event, 24)
+            if which < 8 { buttons[which] = if kind == sdl.SDL_EVENT_MOUSE_BUTTON_DOWN { 1 } else { 0 } }
+        }
+    }
+}
+
+/// Show an image in the window, stretched to fill it, and read the keys
+/// and the mouse. The first call opens the window, `scale` times the size
+/// of the image, with `title` over it. True while the window is open: it
+/// is false, and the window is gone, once its close button or Esc was
+/// pressed. If the window cannot be opened the reason is printed.
+pub fn show(img: image, title = "Mira", scale = 1) {
+    // A window opened on another thread shows, but hears no clicks or keys.
+    if !sdl.SDL_IsMainThread() {
+        say("a window is shown only from the program's main thread, and this code runs on another; call `screen.show` from the thread that `main` runs on")
+        return false
+    }
+    if window == none && !open(img, title, scale) { return false }
+    shown = img
+    // An SDL surface over the image's own pixels: nothing is copied to make it.
+    let picture = sdl.SDL_CreateSurfaceFrom(img.width, img.height, sdl.SDL_PIXELFORMAT_RGBA128_FLOAT, img, img.width * 16)
+    sdl.SDL_SetSurfaceColorspace(picture, sdl.SDL_COLORSPACE_SRGB)
+    // A pixel that was never assigned is black, whatever its alpha says.
+    sdl.SDL_SetSurfaceBlendMode(picture, sdl.SDL_BLENDMODE_NONE)
+    sdl.SDL_BlitSurfaceScaled(picture, none, sdl.SDL_GetWindowSurface(window), none, sdl.SDL_SCALEMODE_NEAREST)
+    sdl.SDL_UpdateWindowSurface(window)
+    sdl.SDL_DestroySurface(picture)
+    events()
+    let at = (sdl.SDL_GetTicks() - began) / 1000.0
+    took = at - now
+    now = at
+    if closing {
+        close()
+        return false
+    }
+    true
+}
+
+/// Keep the window up until it is closed, with the image shown last: for
+/// a program that has drawn its picture and has nothing more to do.
+pub fn wait() {
+    while window != none && show(shown) { sleep(0.01) }
+    none
+}
+
+/// Whether a window is open.
+pub fn is_open() {
+    window != none
+}
+
+/// Change the title of the window.
+pub fn title(text) {
+    if window != none { sdl.SDL_SetWindowTitle(window, text) }
+    none
+}
+
+/// Seconds since the window opened, as of the last `show`.
+pub fn time() {
+    now
+}
+
+/// Seconds between the last two calls of `show`: multiply a speed by it to
+/// move evenly.
+pub fn step() {
+    took
+}
+
+/// Whether a key is held down: `screen.key(screen.KEY_W)`.
+pub fn key(code) {
+    code >= 0 && code < 512 && keys[code] == 1
+}
+
+/// Whether a key went down since the `show` before the last: true once
+/// for each press, however long the key is held.
+pub fn pressed(code) {
+    for k in struck {
+        if k == code { return true }
+    }
+    false
+}
+
+/// The pixel of the image that the mouse is over, as a vec2 from (0, 0) at
+/// the top left: `img[int(m.x), int(m.y)]` is the colour under the mouse
+/// while it is inside the window.
+pub fn mouse() {
+    if shown == none || wide == 0 { return vec2(0, 0) }
+    vec2(mouse_x * shown.width / wide, mouse_y * shown.height / high)
+}
+
+/// Whether a mouse button is held down: 1 is the left one, 2 the middle, 3 the
+/// right.
+pub fn button(which) {
+    which >= 0 && which < 8 && buttons[which] == 1
+}

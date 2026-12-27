@@ -1,6 +1,6 @@
-# rhom
+# mira
 
-Rhom is a brace-syntax, expression-oriented functional language for graphics
+Mira is a brace-syntax, expression-oriented functional language for graphics
 work. It is compiled to native code with LLVM and runs as a live image, so code
 can be redefined while the program runs.
 
@@ -98,8 +98,8 @@ still callable from untyped code.
 - Ctrl-C stops running code at the same break prompt, from where it can go
   on (`,continue`) or go on a step: `,step` stops at the next function
   entered or loop turn, `,next` steps over calls, `,out` stops in the caller.
-- `rhom --swank ADDR` serves SLIME's protocol, so an editor drives the image
-  as it drives a Lisp: rayed sends a `.rhom` file's code, and an error or an
+- `mira --swank ADDR` serves SLIME's protocol, so an editor drives the image
+  as it drives a Lisp: rayed sends a `.mira` file's code, and an error or an
   interrupt stops in its debugger with the frames and their locals. There
   it steps, and evaluates in a frame; `input()` asks in its minibuffer, and
   who-calls, the inspector and M-. answer from the image. A program that
@@ -112,8 +112,8 @@ still callable from untyped code.
 - `input("name? ")` reads a line typed at the keyboard (`none` at the end of
   the input). `read_file(path)` gives a file's text, `lines(text)` its lines,
   `write_file(path, text)` and `append_file(path, text)` write one. `args()`
-  is what follows the file on the command line (`rhom app.rhom a b`, or
-  `rhom run -- a b`), and `env("HOME")` an environment variable.
+  is what follows the file on the command line (`mira app.mira a b`, or
+  `mira run -- a b`), and `env("HOME")` an environment variable.
 - An int is 64 bits, and arithmetic that would not fit is an error, not a
   number that has wrapped around.
 - `error("message", "hint")` raises an error of your own, and `assert(n > 0)`
@@ -139,35 +139,35 @@ still callable from untyped code.
   `parallel_for(0, n, fn(i) { ... })` and `pmap(array, f)`, which use every core.
 
 - C libraries: `lib sdl = "SDL3"`, then
-  `extern fn SDL_Init(flags: u32) -> bool from sdl`. A Rhom function can be given to C
+  `extern fn SDL_Init(flags: u32) -> bool from sdl`. A Mira function can be given to C
   as a callback. `alloc`, `read_i32`, `write_f32` and so on reach C's memory.
 - C structs: `struct Rect { x: i32, y: i32, w: i32, h: i32 }` is laid out as C
   lays it out. It is passed to and returned from C by value, or given where C
   wants a pointer, alone or as an array of them. `size_of`, `pack`,
   `read_struct` and `write_struct` work on C's memory.
 - Bindings as modules: `pub extern fn` in a file such as
-  [lib/sdl/sdl.rhom](lib/sdl/sdl.rhom), then `import sdl` elsewhere.
+  [lib/sdl/sdl.mira](lib/sdl/sdl.mira), then `import sdl` elsewhere.
   A constant, a struct or a C function that a file declares is compiled when
   code first mentions it, so a module of hundreds of them loads at once.
-- WebGPU: [lib/wgpu/wgpu.rhom](lib/wgpu/wgpu.rhom) declares all of wgpu-native's
+- WebGPU: [lib/wgpu/wgpu.mira](lib/wgpu/wgpu.mira) declares all of wgpu-native's
   C interface, with C's names. Every field of its structs has a default.
 - Text of several lines goes between `"""` and `"""`, as a shader does in the
   triangle example. Nothing in it has a special meaning.
 
 ## Building for WebAssembly
 
-`rhom build FILE` compiles a program ahead of time into `FILE.wasm`, a
-WebAssembly program for WASI; `rhom build` alone, in a package's directory,
+`mira build FILE` compiles a program ahead of time into `FILE.wasm`, a
+WebAssembly program for WASI; `mira build` alone, in a package's directory,
 builds the package, and `-o OUT` names the result.
 
 ```
-rhom build orbit.rhom
+mira build orbit.mira
 wasmtime --dir=. orbit.wasm one two    # --dir=. lets it read and write files here
 ```
 
-- The built program does what `rhom orbit.rhom` does: the same output, the
+- The built program does what `mira orbit.mira` does: the same output, the
   same error reports with place, line and hint, and status 1 after an error.
-- The build loads the file in an image, as `rhom` does, and keeps the compiled
+- The build loads the file in an image, as `mira` does, and keeps the compiled
   code. So code at the top level of a file runs once when building (macros
   need it) and again when the program starts.
 - Not there: the live image (`doc`, `signature`, `apropos`, `expand`, the
@@ -175,26 +175,26 @@ wasmtime --dir=. orbit.wasm one two    # --dir=. lets it read and write files he
   their work in turn), and C functions, so no windows and no GPU. Each says
   so in an error.
 - Building needs `wasm-ld`; `wasmtime` is one way to run the result. Both are
-  in the `nix develop` shell. Building `rhom` itself needs Rust's
+  in the `nix develop` shell. Building `mira` itself needs Rust's
   `wasm32-wasip1` target (`rustup target add wasm32-wasip1`), since the
-  runtime is compiled for wasm and kept inside `rhom`.
+  runtime is compiled for wasm and kept inside `mira`.
 
 ## Building a program for this machine
 
-`rhom build --native FILE` makes an ordinary program instead: `orbit.rhom`
-becomes `./orbit`, which runs without `rhom`.
+`mira build --native FILE` makes an ordinary program instead: `orbit.mira`
+becomes `./orbit`, which runs without `mira`.
 
 ```
-rhom build --native orbit.rhom
+mira build --native orbit.mira
 ./orbit one two
-cd examples/cube && rhom build --native -o cube-app && ./cube-app
+cd examples/cube && mira build --native -o cube-app && ./cube-app
 ```
 
 - It has threads (`spawn`, channels, locks, `parallel_for` on every core) and
   it calls C: `lib`, `extern fn`, structs by value, and functions that C
   calls back. So SDL's windows and the `gpu` package work, as in the cube.
 - A library opened with `lib` is looked for when the program starts: in
-  `RHOM_LIBRARY_PATH`, beside the program and in a `lib` directory beside
+  `MIRA_LIBRARY_PATH`, beside the program and in a `lib` directory beside
   it, where the system looks, and last where it was when the program was
   built. A program that is handed to someone needs its libraries with it.
 - It can give C at most 64 different functions of one signature. A function
@@ -207,20 +207,20 @@ cd examples/cube && rhom build --native -o cube-app && ./cube-app
 
 ## Packages
 
-A package is a directory with a file `package.rhom`, which names the package
+A package is a directory with a file `package.mira`, which names the package
 and says which other packages it needs:
 
 ```
 package(
     name: "orbit",
     version: "0.1.0",
-    main: "orbit.rhom",
+    main: "orbit.mira",
     needs: ["sdl", "wgpu", "../shapes"])
 ```
 
-- `rhom new orbit` makes such a directory, and `rhom run orbit` runs it
-  (`rhom run` alone, inside it).
-- A need without a `/` is a package that comes with Rhom; `rhom packages` lists
+- `mira new orbit` makes such a directory, and `mira run orbit` runs it
+  (`mira run` alone, inside it).
+- A need without a `/` is a package that comes with Mira; `mira packages` lists
   them, and they are in [lib/](lib):
   - `gpu`: drawing with the graphics card in a few calls (below)
   - `math`: matrices and quaternions for 3D, with glam's names and rules
@@ -232,9 +232,9 @@ package(
   with a `/` is the directory of a package of your own, from the directory of
   the package file.
 - `import shapes` loads a package's main file, and `import shapes.mesh` the file
-  `mesh.rhom` beside it. Any other import is a file of your own program.
+  `mesh.mira` beside it. Any other import is a file of your own program.
 - A program with a package file can import only the packages the file names.
-  A single file without one can import any package that comes with Rhom.
+  A single file without one can import any package that comes with Mira.
 - Nothing is fetched from a network, and versions are not compared yet.
 
 ### Drawing: `gpu` and `math`
@@ -270,7 +270,7 @@ fn main() {
   back as an image. A mistake that WebGPU finds, such as one in a shader, is
   printed, and the program goes on.
 - A window stays alive while its program is stopped. `while_waiting(f)` names
-  a function Rhom calls while it waits for you, at the prompt, at the break
+  a function Mira calls while it waits for you, at the prompt, at the break
   prompt after an error, or between sends from an editor; `sdl` and `gpu` use
   it to read the window's events and to close it when its close button is
   pressed. `sdl.close_window(w)` takes a window off the screen at once.
@@ -278,7 +278,7 @@ fn main() {
   left, so in `move * turn * scale` the scale reaches the object first. A
   mat4 is kept column by column, the space is right-handed, and depth goes
   from 0 to 1 as WebGPU has it. Every function is tested against glam's own
-  results. Rhom's built-in `translate`, `rotate`, `scale`, `look_at`,
+  results. Mira's built-in `translate`, `rotate`, `scale`, `look_at`,
   `perspective` and `ortho` follow the same rules.
 
 - `screen` shows an image in a window, with no graphics card:
@@ -296,23 +296,23 @@ fn main() {
   and textured. `gpu.texture(image)` puts any image on the card; in
   `uniforms` it takes two bindings, the texture and its sampler.
 
-[examples/cube](examples/cube/cube.rhom) is a turning cube on these two
-packages. [examples/helmet](examples/helmet/helmet.rhom) draws the Damaged
-Helmet, a glTF sample model with textures. [examples/triangle](examples/triangle/triangle.rhom) draws a turning triangle with
+[examples/cube](examples/cube/cube.mira) is a turning cube on these two
+packages. [examples/helmet](examples/helmet/helmet.mira) draws the Damaged
+Helmet, a glTF sample model with textures. [examples/triangle](examples/triangle/triangle.mira) draws a turning triangle with
 the graphics card, through WebGPU, in an SDL3 window. It has been run on a Mac;
 the lines for Linux (Wayland and X11) are written but have never been run.
 
-[examples/window.rhom](examples/window.rhom) opens an SDL3 window and draws the
+[examples/window.mira](examples/window.mira) opens an SDL3 window and draws the
 ray tracer in it at 60 frames a second, the rate of the screen; functions redefined from an
 editor change the picture in the open window.
 
-[examples/raytracer.rhom](examples/raytracer.rhom) draws spheres with shadows
+[examples/raytracer.mira](examples/raytracer.mira) draws spheres with shadows
 and mirrors, 480 by 320 in about 4 ms on eight cores, and can be edited while
 it draws.
 
 Not yet: slices, protection against two threads
 changing the same array (use a `mutex`), C
-functions such as `printf` that take any number of arguments, a `rhom bind`
+functions such as `printf` that take any number of arguments, a `mira bind`
 command that writes bindings from header files, the standard library modules, `,restart`, a break prompt for editor
 sessions, and line editing and history at the prompt.
 
@@ -320,17 +320,17 @@ sessions, and line editing and history at the prompt.
 nix develop              # LLVM 21 and rustup; or `direnv allow` once
 cargo test
 cargo run                # the REPL; ,help lists its commands
-cargo run -- file.rhom   # load a file and call main()
+cargo run -- file.mira   # load a file and call main()
 cargo run -- -e '1 + 2'
-cargo run --release -- examples/raytracer.rhom   # writes target/renders/raytracer.png
-cargo run --release -- examples/window.rhom      # opens a window; Esc closes it
+cargo run --release -- examples/raytracer.mira   # writes target/renders/raytracer.png
+cargo run --release -- examples/window.mira      # opens a window; Esc closes it
 cargo run --release -- run examples/cube         # a package: a cube, with `gpu` and `math`
 cargo run --release -- run examples/triangle     # a triangle, with WebGPU's own functions
-cargo run -- --break file.rhom   # break prompt on an error, also without a terminal
-cargo run -- -O file.rhom        # no record of locals for the break prompt
-cargo run -- run file.rhom --serve 127.0.0.1:4005   # and take requests while it runs
-cargo run -- build file.rhom     # file.wasm, to run with `wasmtime --dir=. file.wasm`
-cargo run -- build --native file.rhom   # ./file, a program for this machine
+cargo run -- --break file.mira   # break prompt on an error, also without a terminal
+cargo run -- -O file.mira        # no record of locals for the break prompt
+cargo run -- run file.mira --serve 127.0.0.1:4005   # and take requests while it runs
+cargo run -- build file.mira     # file.wasm, to run with `wasmtime --dir=. file.wasm`
+cargo run -- build --native file.mira   # ./file, a program for this machine
 ```
 
 - Built-in `vec2/3/4`, `mat2/3/4` and `quat` with GLSL-style maths

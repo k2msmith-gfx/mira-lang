@@ -19,7 +19,7 @@
   <!-- file pane -->
   <rect x="28" y="54" width="424" height="190" rx="4" fill="#fbfaf7" stroke="#8a8f98" stroke-width="1"/>
   <rect x="28" y="54" width="110" height="20" rx="4" fill="#dbe8f6" stroke="#2f6fb5" stroke-width="1"/>
-  <text x="83" y="68" text-anchor="middle" font-size="11">life2.rhom</text>
+  <text x="83" y="68" text-anchor="middle" font-size="11">life2.mira</text>
   <g font-family="Menlo, Consolas, monospace" font-size="11" xml:space="preserve">
     <text x="38" y="96" fill="#8a8f98">/// The rule: is a cell alive next ...</text>
     <rect x="34" y="102" width="330" height="48" rx="3" fill="#fbe6d3"/>
@@ -36,7 +36,7 @@
   <!-- repl pane -->
   <rect x="28" y="252" width="424" height="150" rx="4" fill="#fbfaf7" stroke="#8a8f98" stroke-width="1"/>
   <rect x="28" y="252" width="110" height="20" rx="4" fill="#dcefe3" stroke="#3a8f5c" stroke-width="1"/>
-  <text x="83" y="266" text-anchor="middle" font-size="11">Rhom REPL</text>
+  <text x="83" y="266" text-anchor="middle" font-size="11">Mira REPL</text>
   <g font-family="Menlo, Consolas, monospace" font-size="11" xml:space="preserve">
     <text x="38" y="292">generation 30: 509 alive</text>
     <text x="38" y="307">generation 40: 965 alive</text>
@@ -49,7 +49,7 @@
   <!-- notes -->
   <line x1="478" y1="80" x2="456" y2="80" stroke="#22272e" stroke-width="1.5" marker-end="url(#arrow)"/>
   <text x="484" y="77" font-weight="bold">The file</text>
-  <text x="484" y="94" font-size="12" fill="#8a8f98">Rhom's colours and indentation.</text>
+  <text x="484" y="94" font-size="12" fill="#8a8f98">Mira's colours and indentation.</text>
   <text x="484" y="109" font-size="12" fill="#8a8f98">Run: SPC m r r</text>
 
   <line x1="478" y1="140" x2="368" y2="126" stroke="#d9772b" stroke-width="1.5" marker-end="url(#arrow-o)"/>

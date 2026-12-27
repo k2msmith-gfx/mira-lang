@@ -1,5 +1,5 @@
-// What a program built by `rhom build` asks of the system it runs on, for a
-// web page: WASI's functions (wasi_snapshot_preview1), as far as Rhom's
+// What a program built by `mira build` asks of the system it runs on, for a
+// web page: WASI's functions (wasi_snapshot_preview1), as far as Mira's
 // runtime calls them.
 //
 //     import { run } from "./wasi.js"

@@ -101,7 +101,7 @@ pub fn build() -> Prelude {
     let error = runtime::error_def();
     let global = Global::new("Error");
     let thunks = error.thunks.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    runtime::rhom_define_struct(error, global, thunks.as_ptr());
+    runtime::mira_define_struct(error, global, thunks.as_ptr());
     entries.push(Entry { name: "Error".to_string(), global, generic: None, strukt: Some(error) });
     for (name, value, _) in runtime::CONSTANTS {
         let global = Global::new(name);
@@ -123,7 +123,7 @@ mod compiled {
     use crate::runtime::fail;
     use crate::value::{Closure, Value};
 
-    const HINT: &str = "a program built with `rhom build` has left the image behind; run it with `rhom` to ask the image";
+    const HINT: &str = "a program built with `mira build` has left the image behind; run it with `mira` to ask the image";
 
     unsafe extern "C" fn no_image(c: *const Closure, _: u64, _: *const Value) -> Value {
         let name = if (*c).name.is_null() { "this" } else { (*(*c).name).as_str() };

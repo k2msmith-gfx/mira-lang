@@ -1,6 +1,6 @@
 # 4. Arrays, strings and maps
 
-Rhom has three collections built in: the array, the str and the map. This
+Mira has three collections built in: the array, the str and the map. This
 chapter counts the words of a famous speech with them, and ends by drawing
 the count as a bar chart, with lettering from a font that is itself a map.
 
@@ -9,7 +9,7 @@ the count as a bar chart, with lettering from a font that is itself a map.
 ## Arrays
 
 An array is written in square brackets. It grows as you push to it.
-`arrays.rhom` has all of this section in one file.
+`arrays.mira` has all of this section in one file.
 
 ```
 var a = [5, 3, 8]
@@ -43,7 +43,7 @@ An index that is not there is an error, not a quiet `none`:
 
 ```
 error: index 5 is out of range for an array of length 2
-  at e6.rhom:3:11
+  at e6.mira:3:11
   3 |     print(a[5])
     |           ^
   hint: the indices of this array go from 0 to 1
@@ -79,7 +79,7 @@ print(doubled, big, total)
 
 ### sum, enumerate and zip
 
-Three loops come up so often that they have names (`pairs.rhom`):
+Three loops come up so often that they have names (`pairs.mira`):
 
 ```
     let names = ["ash", "birch", "cedar"]
@@ -281,7 +281,7 @@ grace is 85
 
 ## Counting words
 
-Now the three together. `words.rhom` counts the words of the rhyme above.
+Now the three together. `words.mira` counts the words of the rhyme above.
 
 ```
 fn main() {
@@ -302,7 +302,7 @@ fn main() {
 ```
 
 ```
-$ rhom words.rhom
+$ mira words.mira
 20 different words
 the: 3
 of: 2
@@ -317,7 +317,7 @@ or 0 the first time, plus one.
 
 ### A real text, in small steps
 
-`words2.rhom` reads a file, and breaks the work into three functions, each
+`words2.mira` reads a file, and breaks the work into three functions, each
 of which turns one shape of data into the next.
 
 ![A str becomes an array of words, then a map of counts, then an array of pairs in order](figures/04-words.svg)
@@ -378,7 +378,7 @@ fn main() {
 
 ```
 $ cd examples/book/04-collections
-$ rhom words2.rhom
+$ mira words2.mira
 271 words, 138 of them different
 that       13
 here        8
@@ -391,22 +391,22 @@ dead        3
 ```
 
 - `args()` is an array of what followed the file's name on the command
-  line, so `rhom words2.rhom mytext.txt` counts a file of yours.
+  line, so `mira words2.mira mytext.txt` counts a file of yours.
 - `read_file` gives a whole file as one str. A path is taken from the
-  directory you started `rhom` in, hence the `cd`.
+  directory you started `mira` in, hence the `cd`.
 - `long |> tally |> ranked`: a pipeline step with no arguments of its own
   needs no brackets.
 - `printf` formats as C's does: `%-10s` is a str in ten columns, pushed
   left, and `%2d` an int in two.
 
-Try the functions one at a time at the prompt, after `,load words2.rhom`:
+Try the functions one at a time at the prompt, after `,load words2.mira`:
 `words("To be, or not to be.")`, then `tally` of that, then `ranked`.
 Small functions with data in and data out are easy to try, and that is the
 main reason to write them this way.
 
 ## A chart, and a font in a map
 
-`words3.rhom` turns the table into the picture at the top of the chapter.
+`words3.mira` turns the table into the picture at the top of the chapter.
 A picture has no lettering unless you bring your own, so the program
 carries a font: a map from a char to its shape, 3 dots wide and 5
 high.
@@ -484,7 +484,7 @@ a few more, into a canvas.
 
 ## Try it
 
-1. In `words2.rhom`, print the eight longest words instead of the eight
+1. In `words2.mira`, print the eight longest words instead of the eight
    commonest. Only `ranked`'s function needs to change, and what it is
    given.
 2. Count letters instead of words: which letter does the speech use most?

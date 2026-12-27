@@ -3,7 +3,7 @@
 A function is given values. A macro is given **code**: the pieces of the
 program written in its call, before any of them has run. It gives back the
 code to compile in their place. That is the whole idea, and it lets you add
-things to Rhom that no function could be: an `unless`, a timer around a
+things to Mira that no function could be: an `unless`, a timer around a
 block, an assert that prints the very code that failed.
 
 In this chapter you build a small set of macros, each on the one before:
@@ -13,13 +13,13 @@ on the line before a function or a struct and are given the whole of it:
 `logged!`, `memo!` and `shown!`. The programs are in
 `examples/book/15-macros`.
 
-A macro cannot add new syntax. What goes in a macro call is ordinary Rhom,
+A macro cannot add new syntax. What goes in a macro call is ordinary Mira,
 read by the ordinary parser; the macro decides what it means.
 
 ## A function gets values, a macro gets code
 
 Here is a function that counts its calls, and two ways to double it
-(`twice.rhom`):
+(`twice.mira`):
 
 ```
 var calls = 0
@@ -73,7 +73,7 @@ called. By the time `main` runs, the macro call is gone and only the code it
 made is left.
 
 > **Coming from C:** a C macro pastes text, so `TWICE(1 + 2) * 3` can come
-> out wrong. A Rhom macro works on trees: `twice!(1 + 2) * 3` is
+> out wrong. A Mira macro works on trees: `twice!(1 + 2) * 3` is
 > `(1 + 2 + 1 + 2) * 3`, with no brackets for you to remember.
 
 > **Coming from Rust:** the `!` is Rust's, but there are no pattern rules. A
@@ -109,7 +109,7 @@ main> source(parts(t)[1])
 | `kind(t)` | what the tree is, as a word: `"name"`, `"int"`, `"float"`, `"str"`, `"call"`, `"binary"`, `"block"`, `"if"`, `"let"` and so on |
 | `name(t)` | its name, if it has one: of a name, an operator, the function a call calls; otherwise `none` |
 | `parts(t)` | an array of the trees inside it: an operator's two sides, a call's arguments, a block's lines |
-| `source(t)` | the tree as Rhom text, a str |
+| `source(t)` | the tree as Mira text, a str |
 | `expand(t)` | the tree with its macro calls carried out |
 
 A quote has three kinds of hole:
@@ -126,7 +126,7 @@ A number, a str, a bool or `none` in a hole goes in as itself, so
 ## A block as the last argument: `unless!`
 
 Most useful macros take a block of code. A block written after the call is
-the macro's last argument (`unless.rhom`):
+the macro's last argument (`unless.mira`):
 
 ```
 // `$body` stands where a block goes.
@@ -183,7 +183,7 @@ brackets: `if unless!(busy, { 1 }) == none { ... }`.
 ## Names that do not collide: `timed!`
 
 `timed!` runs a block, prints how long it took, and gives back the block's
-value. It needs two variables of its own (`timed.rhom`):
+value. It needs two variables of its own (`timed.mira`):
 
 ```
 macro timed(label, body) {
@@ -273,7 +273,7 @@ you can, is to let the caller choose the name, as `repeat!` does further on.
 
 A macro is ordinary code that happens to run at compile time, so it can
 check its arguments before it builds anything. `swap!` exchanges two
-variables, and only makes sense for names (`swap.rhom`):
+variables, and only makes sense for names (`swap.mira`):
 
 ```
 macro swap(a, b) {
@@ -307,12 +307,12 @@ The caller's own `t` is safe, by hygiene again. `$a = $b` shows that a hole
 may stand on the left of an assignment.
 
 `fail(tree, message)` stops the compiling with an error **at the place of
-that tree in the caller's file**. `swap_wrong.rhom` calls
+that tree in the caller's file**. `swap_wrong.mira` calls
 `swap!(low, high + 1)`:
 
 ```
 error: swap! needs two variable names, and this is not one
-  at examples/book/15-macros/swap_wrong.rhom:22:21
+  at examples/book/15-macros/swap_wrong.mira:22:21
   22 |     swap!(low, high + 1)
      |                     ^
 ```
@@ -350,7 +350,7 @@ the program does.
 
 `assert(mean(marks) > 90)` can only say that something was false. A macro has
 the code, so it can say what was false, and with which values
-(`check.rhom`):
+(`check.mira`):
 
 ```
 macro check(e) {
@@ -401,7 +401,7 @@ fn main() {
     check!(marks.len == 3)
     check!(mean(marks) == 82)
     check!(mean(marks) > 90)
-    check!(contains("rhom", "z"))
+    check!(contains("mira", "z"))
     print("done")
 }
 ```
@@ -410,7 +410,7 @@ fn main() {
 check failed: mean(marks) > 90
     left:  82
     right: 90
-check failed: contains("rhom", "z")
+check failed: contains("mira", "z")
 done
 ```
 
@@ -435,7 +435,7 @@ as text.
 
 `check!` is nearly a test framework. Give it a count of passes and failures
 and a way to name a group of checks, put it in a module, and it is one
-(`testing/tests.rhom`):
+(`testing/tests.mira`):
 
 ```
 var passed = 0
@@ -495,7 +495,7 @@ pub fn report() -> bool {
 ```
 
 `pub macro` exports a macro as `pub fn` exports a function. Another file
-imports it by name, with its `!` (`testing/shapes_test.rhom`):
+imports it by name, with its `!` (`testing/shapes_test.mira`):
 
 ```
 import tests { test!, expect! }
@@ -538,7 +538,7 @@ calls are then `tests.test!(...)`.
 
 ### Whose names are they?
 
-`shapes_test.rhom` never imported `note`, `begin` or `holds`, and they are
+`shapes_test.mira` never imported `note`, `begin` or `holds`, and they are
 not even `pub`. The code that `expect!` made calls them all the same. The
 rule is:
 
@@ -562,13 +562,13 @@ quote {
 ```
 
 That `tests.note` is not something you could write in the test file
-yourself: `note` is private, and Rhom says so if you try. Only code that came
+yourself: `note` is private, and Mira says so if you try. Only code that came
 out of the module's own macro may reach it.
 
 ## Building code line by line
 
 `parts` of a block is an array of its lines, and `$...` puts an array of
-trees back. Between the two, a macro can rewrite a block (`blocks.rhom`):
+trees back. Between the two, a macro can rewrite a block (`blocks.mira`):
 
 ```
 // `parts` of a block is its lines. Each line becomes two: one that prints
@@ -654,7 +654,7 @@ declaration's place.
 
 ![memo! on the line before fn routes: the function goes to the macro as a tree, and three definitions come back](figures/15-declaration.svg)
 
-Start by looking at what such a macro is given (`logged.rhom`):
+Start by looking at what such a macro is given (`logged.mira`):
 
 ```
 /// What a macro sees of the function under it.
@@ -744,7 +744,7 @@ one line.
 ### One declaration in, three out: `memo!`
 
 A function that works the same answer out again and again can keep its
-answers. `memo!` (`memo.rhom`) does that for any function, by giving back
+answers. `memo!` (`memo.mira`) does that for any function, by giving back
 three definitions: the function as written under another name, a map, and
 a function with the first one's name that looks in the map first.
 
@@ -806,7 +806,7 @@ second look:
 ### A struct in, a struct and a function out: `shown!`
 
 A macro before a `struct` can write the functions that follow from its
-fields (`shown.rhom`):
+fields (`shown.mira`):
 
 ```
 /// The struct s, and a `show` that lists the fields of one.
@@ -865,7 +865,7 @@ Three holes are new here:
 - `fn $name(...)`, not used above, names a function by a tree.
 
 Each struct gets a `show` of its own because the parameter has the
-struct's type: Rhom picks by the type of the value, as chapter 7 showed.
+struct's type: Mira picks by the type of the value, as chapter 7 showed.
 Add a field to `Lamp`, and `show` and `blend` have it at the next run.
 
 Two lines stand before `Lamp`. The one nearest the declaration works
@@ -887,7 +887,7 @@ struct that came back, and `blend` stays beside what it makes.
 
 A function redefined at the prompt takes effect at the next call, as chapter
 11 showed. A macro has already done its work by then: its callers hold the
-code it made. So when you define a macro again, Rhom compiles every function
+code it made. So when you define a macro again, Mira compiles every function
 that calls it again, from the source it kept:
 
 ```
@@ -988,7 +988,7 @@ at the prompt like any others.
    as `slow!(5, "primes") { ... }`.
 3. `swap!(low, low)` is pointless. Make it a `fail` that says so. (Compare
    `name(a)` with `name(b)`.)
-4. Add `expect_error! { ... }` to `tests.rhom`: it passes when its block
+4. Add `expect_error! { ... }` to `tests.mira`: it passes when its block
    stops with an error and fails when it does not. Use it on
    `initials("")`.
 5. `trace!` prints each line before it runs. Change it to print the line

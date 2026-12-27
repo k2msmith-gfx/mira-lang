@@ -11,11 +11,11 @@
     <text x="32" y="134">  1: [ABORT] give up, back to the prompt</text>
     <text x="32" y="159" font-weight="bold">Frames</text>
     <rect x="28" y="164" width="424" height="18" rx="3" fill="#dbe8f6"/>
-    <text x="32" y="177">  0: neighbours   life2.rhom:37</text>
+    <text x="32" y="177">  0: neighbours   life2.mira:37</text>
     <text x="32" y="193" fill="#3a8f5c">       x = 0  y = 0  n = 0  dy = -1  dx = -1  nx = 63  ny = -1</text>
-    <text x="32" y="209">  1: step         life2.rhom:55</text>
-    <text x="32" y="225">  2: run          life2.rhom:101</text>
-    <text x="32" y="241">  3: main         life2.rhom:112</text>
+    <text x="32" y="209">  1: step         life2.mira:55</text>
+    <text x="32" y="225">  2: run          life2.mira:101</text>
+    <text x="32" y="241">  3: main         life2.mira:112</text>
   </g>
   <g font-size="12">
     <text x="484" y="40" font-weight="bold" font-size="14">Single keys, on a frame</text>

@@ -143,7 +143,7 @@ pub(crate) fn array_from(elem: Ty, values: &[Value]) -> Result<Value, Value> {
 /// An array literal. `elem` is null where the compiler does not know the type of the elements.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_array(elem: *const Ty, n: u64, items: *const Value) -> Value {
+pub extern "C" fn mira_array(elem: *const Ty, n: u64, items: *const Value) -> Value {
     let values = if n == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(items, n as usize) } };
     let elem = if elem.is_null() { infer(values) } else { unsafe { *elem } };
     array_from(elem, values).unwrap_or_else(|e| e)
@@ -169,7 +169,7 @@ fn zero(ty: Ty) -> Option<Value> {
 /// `[float](n, 0.0)`: an array of `n` elements, each `fill`. `given` says how many arguments there were.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_array_filled(elem: *const Ty, given: u64, n: Value, fill: Value) -> Value {
+pub extern "C" fn mira_array_filled(elem: *const Ty, given: u64, n: Value, fill: Value) -> Value {
     let elem = unsafe { *elem };
     let mut a = ArrayObj::new(elem);
     if given == 0 {
@@ -218,7 +218,7 @@ fn out_of_range(what: &str, i: i64, len: u64) -> Value {
 /// for an array, 1 for a vector, 2 for a matrix.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_out_of_range(i: u64, len: u64, what_at: u64) -> Value {
+pub extern "C" fn mira_out_of_range(i: u64, len: u64, what_at: u64) -> Value {
     let what = ["array", "vector", "matrix"][(what_at >> 56) as usize];
     let (msg, hint) = out_of_range_text(what, i as i64, len);
     // The code that follows relies on the index, so there is no going on with another value.
@@ -228,14 +228,14 @@ pub extern "C" fn rhom_out_of_range(i: u64, len: u64, what_at: u64) -> Value {
 /// Whether a value is an array of elements of a type, in `bits`.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_is_array(v: Value, elem: *const Ty) -> Value {
+pub extern "C" fn mira_is_array(v: Value, elem: *const Ty) -> Value {
     Value { tag: NONE, bits: (v.tag == ARRAY && std::ptr::eq(v.as_array().elem, elem)) as u64 }
 }
 
 /// A range was given a step of 0.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_zero_step(at: u64) -> Value {
+pub extern "C" fn mira_zero_step(at: u64) -> Value {
     raise(Raised { msg: "the step of a range cannot be 0".into(), at, hint: Some("the loop would never end; use a step such as 1 or -1".into()), fatal: true, ..Raised::default() })
 }
 
@@ -307,7 +307,7 @@ unsafe extern "C" fn builtin_slice(_: *const Closure, _: u64, argv: *const Value
 /// The value a `for` loop goes through: a str's characters, as an array of chars.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_for_start(v: Value, at: u64) -> Value {
+pub extern "C" fn mira_for_start(v: Value, at: u64) -> Value {
     match v.tag {
         STR => {
             let chars: Vec<Value> = v.as_str().chars().map(Value::char).collect();
@@ -315,7 +315,7 @@ pub extern "C" fn rhom_for_start(v: Value, at: u64) -> Value {
         }
         // An array or a map is gone through as it is; anything else is an error.
         _ => {
-            let checked = rhom_for_length(v, at);
+            let checked = mira_for_length(v, at);
             if checked.tag == ERROR { checked } else { v }
         }
     }
@@ -421,7 +421,7 @@ pub fn index_set(args: &[Value]) -> Value {
 /// For a `for` loop over a value whose type is not known: its length, or an error.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_for_length(v: Value, at: u64) -> Value {
+pub extern "C" fn mira_for_length(v: Value, at: u64) -> Value {
     match v.tag {
         ARRAY => Value::int(v.as_array().len as i64),
         MAP => Value::int(v.as_map().entries.len() as i64),
@@ -436,7 +436,7 @@ pub extern "C" fn rhom_for_length(v: Value, at: u64) -> Value {
 /// Element `i` of an array in a `for` loop, or `none` if the array has become shorter.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_for_item(v: Value, i: u64) -> Value {
+pub extern "C" fn mira_for_item(v: Value, i: u64) -> Value {
     if v.tag == MAP {
         return crate::map::item(v, i);
     }
@@ -803,7 +803,7 @@ fn identity(n: usize) -> Value {
 /// Compiled code boxes a vector, quaternion or matrix: copy its floats to the heap.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_floats(tag: u64, xs: *const f32) -> Value {
+pub extern "C" fn mira_floats(tag: u64, xs: *const f32) -> Value {
     Value::floats(tag, unsafe { std::slice::from_raw_parts(xs, float_count(tag)) })
 }
 
@@ -1426,7 +1426,7 @@ unsafe extern "C" fn builtin_image(_: *const Closure, _: u64, argv: *const Value
 /// Compiled code reads a pixel into `out` (four floats).
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_pixel_get(img: u64, x: u64, y: u64, out: *mut f32, at: u64) -> Value {
+pub extern "C" fn mira_pixel_get(img: u64, x: u64, y: u64, out: *mut f32, at: u64) -> Value {
     match unsafe { &*(img as *const ImageObj) }.at(x as i64, y as i64, at) {
         Ok(at) => {
             unsafe { std::ptr::copy_nonoverlapping(at, out, 4) };
@@ -1439,7 +1439,7 @@ pub extern "C" fn rhom_pixel_get(img: u64, x: u64, y: u64, out: *mut f32, at: u6
 /// Compiled code writes a pixel from `rgba` (four floats).
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_pixel_set(img: u64, x: u64, y: u64, rgba: *const f32, at: u64) -> Value {
+pub extern "C" fn mira_pixel_set(img: u64, x: u64, y: u64, rgba: *const f32, at: u64) -> Value {
     match unsafe { &*(img as *const ImageObj) }.at(x as i64, y as i64, at) {
         Ok(at) => {
             unsafe { std::ptr::copy_nonoverlapping(rgba, at, 4) };

@@ -1,6 +1,6 @@
 //! Threads: `spawn` and `join`, channels, locks, and the parallel loops.
 //!
-//! These are OS threads. Each one that runs Rhom code is an evaluation of
+//! These are OS threads. Each one that runs Mira code is an evaluation of
 //! its own (`runtime::enter_eval`): it has its own frames, it stops for the
 //! collector at its safe points, and an interrupt stops it.
 //!
@@ -8,7 +8,7 @@
 //! come free) tells the collector so, and does not hold it up. It wakes
 //! every little while to see whether it has been interrupted.
 //!
-//! None of the locks here is held while Rhom code runs or while a thread
+//! None of the locks here is held while Mira code runs or while a thread
 //! waits for the collector, so the collector may take them.
 
 use crate::gc;
@@ -82,7 +82,7 @@ unsafe extern "C" fn builtin_spawn(_: *const Closure, _: u64, argv: *const Value
         let outcome = if result.tag == ERROR {
             let error = take_error();
             if !error.interrupted {
-                eprintln!("rhom: a thread stopped with an error: {} (`join` it to see where)", error.msg);
+                eprintln!("mira: a thread stopped with an error: {} (`join` it to see where)", error.msg);
             }
             Err(error)
         } else {
@@ -98,7 +98,7 @@ unsafe extern "C" fn builtin_spawn(_: *const Closure, _: u64, argv: *const Value
         Err(e) => {
             gc::unpin(thread);
             if cfg!(target_arch = "wasm32") {
-                return fail("`spawn` needs another thread, and a program built for wasm has only one".into(), 0, Some("`parallel_for` and `pmap` work there, one piece of work after another; a program built with `rhom build --native` has threads"));
+                return fail("`spawn` needs another thread, and a program built for wasm has only one".into(), 0, Some("`parallel_for` and `pmap` work there, one piece of work after another; a program built with `mira build --native` has threads"));
             }
             fail(format!("the system would not start another thread: {e}"), 0, Some("`parallel_for` and `pmap` share a few threads among many pieces of work"))
         }
@@ -387,6 +387,6 @@ pub fn builtins() -> Vec<Entry> {
         ("parallel_for", "fn parallel_for(from, to, f)", "Call f(i) for each int from `from` up to but not including `to`, on all the processor's cores. The calls run in no particular order.", 3, builtin_parallel_for),
         ("pmap", "fn pmap(array, f)", "Like `map`, with the calls spread over all the processor's cores. The results are in the order of the array.", 2, builtin_pmap),
         ("sleep", "fn sleep(seconds)", "Do nothing for this many seconds.", 1, builtin_sleep),
-        ("gc", "fn gc()", "Free the memory the program can no longer reach, now, and give the number of objects still in use. Rhom does this by itself; this is for measuring.", 0, builtin_gc),
+        ("gc", "fn gc()", "Free the memory the program can no longer reach, now, and give the number of objects still in use. Mira does this by itself; this is for measuring.", 0, builtin_gc),
     ]
 }

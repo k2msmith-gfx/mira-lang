@@ -1,0 +1,5 @@
+// The smallest program: `mira hello.mira` loads the file and calls main().
+
+fn main() {
+    print("Hello, Mira")
+}

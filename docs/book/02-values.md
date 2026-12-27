@@ -32,7 +32,7 @@ true true
 - An int and a float compare as numbers: `1 == 1.0`.
 
 An int can also be written in sixteens, after `0x`, or in twos, after `0b`
-(`hex.rhom`). Colours are often given that way:
+(`hex.mira`). Colours are often given that way:
 
 ```
     print(0xff, 0x10, 0b1010, 0xff8800)
@@ -63,7 +63,7 @@ An int can also be written in sixteens, after `0x`, or in twos, after `0b`
 Ints do not wrap around. A sum that does not fit is an error:
 
 ```
-$ rhom -e '9223372036854775807 + 1'
+$ mira -e '9223372036854775807 + 1'
 error: 9223372036854775807 + 1 does not fit in an int
   at <-e>:1:21
   1 | 9223372036854775807 + 1
@@ -84,7 +84,7 @@ constants `PI` and `TAU`. Angles are in radians.
 A `str` is written between double quotes.
 
 ```
-let name = "Rhom"
+let name = "Mira"
 let n = 3
 print("Hello, " ++ name ++ "!")
 print("{name} has {name.len} letters, and {n} squared is {n * n}")
@@ -93,8 +93,8 @@ print(str(42) ++ "!", parse_int("12") + 1, parse_int("twelve"))
 ```
 
 ```
-Hello, Rhom!
-Rhom has 4 letters, and 3 squared is 9
+Hello, Mira!
+Mira has 4 letters, and 3 squared is 9
 a third is 0.333
 42! 13 none
 ```
@@ -136,7 +136,7 @@ false false true
   may have no answer give it, as `parse_float` does. It is not 0 and not
   false: an `if` wants a real bool.
 
-`numbers.rhom` in this chapter's directory runs all of the above.
+`numbers.mira` in this chapter's directory runs all of the above.
 
 ## Names: let and var
 
@@ -151,7 +151,7 @@ fn main() {
 
 ```
 error: `total` was declared with `let`, so its value cannot be changed
-  at e1.rhom:3:5
+  at e1.mira:3:5
   3 |     total = total + 1
     |     ^
   hint: declare it with `var total = ...` if it needs to change
@@ -173,7 +173,7 @@ x = "one"
 
 ```
 error: `x` must be an int, but this is a str
-  at e3.rhom:3:9
+  at e3.mira:3:9
   3 |     x = "one"
     |         ^
   hint: `x` is an int because its first value, on line 2, is one; declare `var x: any = ...` if it is to hold any value
@@ -194,7 +194,7 @@ fn next(n) {
 }
 ```
 
-This is the heart of `collatz.rhom`. The rule: halve an even number,
+This is the heart of `collatz.mira`. The rule: halve an even number,
 triple an odd one and add 1, and keep going until you reach 1.
 
 `match` compares one value against patterns, top to bottom, and takes
@@ -265,7 +265,7 @@ for n in 1..=10 {
 ```
 
 ```
-$ rhom examples/book/02-values/collatz.rhom
+$ mira examples/book/02-values/collatz.mira
 1 is already there, and climbs to 1
 2 takes one step, and climbs to 2
 3 takes 7 steps, and climbs to 16
@@ -298,13 +298,13 @@ let diff = a
 
 ```
 error: this line starts with `-`, so it is a value of its own, and nothing uses it
-  at e2.rhom:7:5
+  at e2.mira:7:5
   7 |     - b
     |     ^
   hint: to subtract from the line above, end that line with `-` instead, or put both on one line
 ```
 
-Rhom will not guess, and it will not quietly throw `- b` away either.
+Mira will not guess, and it will not quietly throw `- b` away either.
 
 ## Patterns
 
@@ -342,7 +342,7 @@ A square is dark when its column and row add up to an even number. The
 
 ### Rings
 
-Keep the loops and change what picks the colour. `rings.rhom` measures how
+Keep the loops and change what picks the colour. `rings.mira` measures how
 far each pixel is from the centre and cuts that distance into bands:
 
 ```
@@ -378,7 +378,7 @@ last arm is `_`, because a `match` must have an answer for every value.
 
 ### Both at once
 
-`weave.rhom` puts a set of rings in every square of the board, and swaps
+`weave.mira` puts a set of rings in every square of the board, and swaps
 two colours in every other square.
 
 ```
@@ -412,14 +412,14 @@ for x in 0..img.width step 2 {
 
 ## Try it
 
-1. In `collatz.rhom`, find the start below 1000 with the longest walk.
+1. In `collatz.mira`, find the start below 1000 with the longest walk.
    Keep the best so far in a `var`.
 2. Make the chessboard's squares 30 pixels, then make them twice as wide
    as they are high.
-3. Give `rings.rhom` a fifth colour. What must change besides adding an arm?
-4. In `rings.rhom`, measure the distance with `abs` instead of `length`:
+3. Give `rings.mira` a fifth colour. What must change besides adding an arm?
+4. In `rings.mira`, measure the distance with `abs` instead of `length`:
    `max(abs(x - centre.x), abs(y - centre.y))`. What shape are the rings now?
-5. In `weave.rhom`, make the rings in odd squares thinner than those in
+5. In `weave.mira`, make the rings in odd squares thinner than those in
    even ones.
 
 Next: [Functions and closures](03-functions.md).

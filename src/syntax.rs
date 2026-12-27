@@ -356,7 +356,7 @@ fn build(id: u32, values: &[Value]) -> Result<Expr, Value> {
         match templates.get(id as usize) {
             Some(t) if t.written.is_some() => (t.body.clone(), t.holes.clone()),
             // Only in a built program, which makes its templates from their texts.
-            _ => return Err(fail("this `quote` could not be kept in the built program".into(), 0, Some("run the program with `rhom`, where every quote works"))),
+            _ => return Err(fail("this `quote` could not be kept in the built program".into(), 0, Some("run the program with `mira`, where every quote works"))),
         }
     };
     // Hygiene: a name the template binds is its own, whatever the caller's code calls its names.
@@ -571,9 +571,9 @@ fn place_pattern(p: &mut Pattern, pos: Pos) {
     }
 }
 
-// Printing a tree as Rhom
+// Printing a tree as Mira
 
-/// The code a tree stands for, as Rhom.
+/// The code a tree stands for, as Mira.
 pub fn show(e: &Expr) -> String {
     let p = |e: &Expr| show(e);
     let list = |items: &[Expr]| items.iter().map(show).collect::<Vec<_>>().join(", ");
@@ -959,7 +959,7 @@ unsafe extern "C" fn builtin_ident(_: *const Closure, _: u64, argv: *const Value
         s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || c == '_') && crate::lexer::lex(s).is_ok_and(|l| matches!(l.tokens.first().map(|t| &t.tok), Some(crate::lexer::Tok::Ident(_))))
     };
     if !ok {
-        return fail(format!("`ident` needs a name as a str, such as \"total\", but it was given {}", v.repr()), 0, Some("a name is letters, digits and `_`, starts with a letter or `_`, and is not a word of Rhom's own such as `let`"));
+        return fail(format!("`ident` needs a name as a str, such as \"total\", but it was given {}", v.repr()), 0, Some("a name is letters, digits and `_`, starts with a letter or `_`, and is not a word of Mira's own such as `let`"));
     }
     Value::syntax(Expr { kind: ExprKind::Name(v.as_str().to_string()), pos: IDENT })
 }
@@ -1010,7 +1010,7 @@ pub fn builtins() -> Vec<crate::graphics::Entry> {
     vec![
         (QUOTE, "fn %quote(template, holes...)", "What `quote { ... }` is compiled into.", VARIADIC, builtin_quote),
         ("ident", "fn ident(name)", "The tree of a name, from a str, for a macro to put into the code it makes: `ident(\"total\")`. Unlike the names a `quote` binds, which are its own, this name is the one the caller's code sees.", 1, builtin_ident),
-        ("source", "fn source(tree)", "The code a tree stands for, as Rhom text: `source(quote { a + 1 })` is \"a + 1\".", 1, builtin_source),
+        ("source", "fn source(tree)", "The code a tree stands for, as Mira text: `source(quote { a + 1 })` is \"a + 1\".", 1, builtin_source),
         ("fail", "fn fail(tree, message)", "In a macro: stop with an error that says `message`, at the place in the caller's file where the tree was written.", 2, builtin_fail),
         ("kind", "fn kind(tree)", "What kind of code a tree is, as a str: \"name\", \"int\", \"str\", \"call\", \"binary\", \"block\", \"if\", \"let\", \"fn\" and so on.", 1, builtin_kind),
         ("name", "fn name(tree)", "The name in a tree: of a name, a field, the function a call calls, an operator, a function or a `let`; none if it has none.", 1, builtin_name),

@@ -1,18 +1,18 @@
 # Appendix B. Coming from another language
 
 You already know how to program. This appendix puts what you would write in
-Python, C or C++, JavaScript or Rust beside what you write in Rhom, and then
-lists the habits that bite. The Rhom lines are in
-`examples/book/b-coming-from/habits.rhom`, which runs.
+Python, C or C++, JavaScript or Rust beside what you write in Mira, and then
+lists the habits that bite. The Mira lines are in
+`examples/book/b-coming-from/habits.mira`, which runs.
 
-Rhom knows many of these habits. When you type one, the error's hint gives
-the Rhom form; the hints shown below are pasted from real runs.
+Mira knows many of these habits. When you type one, the error's hint gives
+the Mira form; the hints shown below are pasted from real runs.
 
 ## The same thing, five ways
 
 ### Names and values
 
-| | Python | C / C++ | JavaScript | Rust | Rhom |
+| | Python | C / C++ | JavaScript | Rust | Mira |
 | --- | --- | --- | --- | --- | --- |
 | A fixed name | `limit = 10` | `const int limit = 10;` | `const limit = 10;` | `let limit = 10;` | `let limit = 10` |
 | A variable | `total = 0` | `int total = 0;` | `let total = 0;` | `let mut total = 0;` | `var total = 0` |
@@ -26,7 +26,7 @@ the Rhom form; the hints shown below are pasted from real runs.
 
 ### Text
 
-| | Python | C / C++ | JavaScript | Rust | Rhom |
+| | Python | C / C++ | JavaScript | Rust | Mira |
 | --- | --- | --- | --- | --- | --- |
 | Join | `a + b` | `strcat`, `a + b` | `a + b` | `format!("{a}{b}")` | `a ++ b` |
 | Put a value in | `f"n = {n}"` | `printf("n = %d", n)` | `` `n = ${n}` `` | `format!("n = {n}")` | `"n = {n}"` |
@@ -38,7 +38,7 @@ the Rhom form; the hints shown below are pasted from real runs.
 
 ### Control flow
 
-| | Python | C / C++ | JavaScript | Rust | Rhom |
+| | Python | C / C++ | JavaScript | Rust | Mira |
 | --- | --- | --- | --- | --- | --- |
 | If | `if x > 0:` | `if (x > 0) {` | `if (x > 0) {` | `if x > 0 {` | `if x > 0 {` |
 | Else if | `elif` | `else if` | `else if` | `else if` | `else if` |
@@ -51,7 +51,7 @@ the Rhom form; the hints shown below are pasted from real runs.
 
 ### Functions and data
 
-| | Python | C / C++ | JavaScript | Rust | Rhom |
+| | Python | C / C++ | JavaScript | Rust | Mira |
 | --- | --- | --- | --- | --- | --- |
 | A function | `def area(w, h):` | `double area(double w, double h)` | `function area(w, h)` | `fn area(w: f64, h: f64) -> f64` | `fn area(w, h)`, or with types `fn area(w: float, h: float) -> float` |
 | Its result | `return w * h` | `return w * h;` | `return w * h;` | `w * h` | `w * h` (the last line) |
@@ -76,10 +76,10 @@ A statement ends at the end of its line.
 
 ```
 error: the character `;` has no meaning here
-  at h.rhom:1:10
+  at h.mira:1:10
   1 | let x = 1;
     |          ^
-  hint: Rhom has no semicolons: a statement ends at the end of its line
+  hint: Mira has no semicolons: a statement ends at the end of its line
 ```
 
 So a C-style `for (i = 0; i < 3; i++)` is `for i in 0..3`. There is no `++`
@@ -89,7 +89,7 @@ to add one either: write `i += 1`.
 
 ```
 error: expected end of line, found `f`
-  at h.rhom:1:5
+  at h.mira:1:5
   1 | def f(x) { x }
     |     ^
   hint: a function is defined with `fn`: `fn name(a, b) { ... }`
@@ -97,7 +97,7 @@ error: expected end of line, found `f`
 
 ```
 error: expected end of line or `}`, found `elif`
-  at h.rhom:1:26
+  at h.mira:1:26
   1 | fn f(x) { if x > 1 { 1 } elif x > 0 { 2 } else { 3 } }
     |                          ^
   hint: write `else if`
@@ -105,7 +105,7 @@ error: expected end of line or `}`, found `elif`
 
 ```
 error: `null` is not defined
-  at h.rhom:1:9
+  at h.mira:1:9
   1 | let x = null
     |         ^
   hint: the empty value is written `none`
@@ -118,7 +118,7 @@ case", and `const` and `function` are answered too.
 
 ```
 error: expected end of line, found `and`
-  at h.rhom:1:14
+  at h.mira:1:14
   1 | let x = true and false
     |              ^
   hint: write `&&` for "and"
@@ -126,20 +126,20 @@ error: expected end of line, found `and`
 
 ```
 error: expected `{`, found `:`
-  at h.rhom:1:15
+  at h.mira:1:15
   1 | fn f(x) { if x:
     |               ^
   hint: the body of a block goes between braces: `if x > 0 { ... }`
 ```
 
-Indentation means nothing to Rhom; the braces do the work. The brackets
+Indentation means nothing to Mira; the braces do the work. The brackets
 around a condition, `if (x > 0) {`, are allowed and not needed.
 
 ### `+` does not join text
 
 ```
 error: `+` is not defined for a str and an int
-  at h.rhom:1:16
+  at h.mira:1:16
   1 | let s = "n = " + 1
     |                ^
   hint: to join text use `++`, and turn the other value into text with `str(...)`
@@ -153,13 +153,13 @@ in double quotes only. Single quotes hold one char, as in C and Rust, so
 
 ```
 error: `x` was declared with `let`, so its value cannot be changed
-  at h.rhom:2:1
+  at h.mira:2:1
   2 | x = 2 }
     | ^
   hint: declare it with `var x = ...` if it needs to change
 ```
 
-> **Coming from JavaScript:** Rhom's `let` is your `const`, and Rhom's `var`
+> **Coming from JavaScript:** Mira's `let` is your `const`, and Mira's `var`
 > is your `let`.
 
 > **Coming from Rust:** `var` is `let mut`. There is no borrowing and there
@@ -225,7 +225,7 @@ declared is converted, so `fn area(r: float)` takes `area(2)`.
 
 ```
 error: 9223372036854775807 + 1 does not fit in an int
-  at h.rhom:2:11
+  at h.mira:2:11
   2 | print(big + 1) }
     |           ^
   hint: an int holds whole numbers from -9223372036854775808 to 9223372036854775807; for bigger numbers use floats, as in `float(a) * b`
@@ -236,7 +236,7 @@ an int by zero is an error too, and so is an index out of range:
 
 ```
 error: index 2 is out of range for an array of length 2
-  at h.rhom:2:7
+  at h.mira:2:7
   2 | print(a[2]) }
     |       ^
   hint: the indices of this array go from 0 to 1
@@ -246,11 +246,11 @@ error: index 2 is out of range for an array of length 2
 
 A long expression may be broken after an operator, or before one that can
 only stand between two values. `-` can start a value, so a line that starts
-with it is a new statement, and Rhom refuses it rather than guess:
+with it is a new statement, and Mira refuses it rather than guess:
 
 ```
 error: this line starts with `-`, so it is a value of its own, and nothing uses it
-  at h.rhom:3:3
+  at h.mira:3:3
   3 |   - 1
     |   ^
   hint: to subtract from the line above, end that line with `-` instead, or put both on one line
@@ -291,10 +291,10 @@ and a block:
 
 ```
 error: expected `,` or `)`, found `?`
-  at h.rhom:3:17
+  at h.mira:3:17
   3 | print(i, i == 2 ? 1 : 0) }
     |                 ^
-  hint: Rhom has no `? :`, because `if` gives a value: `if x { 1 } else { 2 }`
+  hint: Mira has no `? :`, because `if` gives a value: `if x { 1 } else { 2 }`
 ```
 
 For the same reason a function needs no `return` on its last line.
@@ -326,7 +326,7 @@ comparison quietly thrown away:
 
 ```
 error: the result of this `==` is not used
-  at h.rhom:3:7
+  at h.mira:3:7
   3 |     x == 2
     |       ^
   hint: `==` compares; to give `x` a new value write `x = ...`
@@ -339,10 +339,10 @@ of a block it is the block's value, and no error.
 
 ```
 error: `i32` is a type for an `extern fn` or a field of a struct only
-  at h.rhom:1:6
+  at h.mira:1:6
   1 | fn f(x: i32) -> i32 { x }
     |      ^
-  hint: here write `int`: Rhom has one kind of int, and `i32` says how C stores it
+  hint: here write `int`: Mira has one kind of int, and `i32` says how C stores it
 ```
 
 In your own code there is `int` and `float`, both 64 bits. `i32`, `u8`,
@@ -350,7 +350,7 @@ In your own code there is `int` and `float`, both 64 bits. `i32`, `u8`,
 
 ### Types are optional, and checked
 
-> **Coming from Python:** leave the types out and Rhom is as loose as
+> **Coming from Python:** leave the types out and Mira is as loose as
 > Python. Add them where speed matters (chapter 8); unlike Python's hints,
 > they are checked.
 

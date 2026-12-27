@@ -1,6 +1,6 @@
 # 9. Errors and the break prompt
 
-Programs go wrong. This chapter is about what Rhom does when one does, and
+Programs go wrong. This chapter is about what Mira does when one does, and
 it has two halves:
 
 - how a program deals with trouble it can foresee: `none`, `error`,
@@ -16,7 +16,7 @@ line and keeps going. The programs are in `examples/book/09-errors`.
 ## A program that trusts its input
 
 Each line of the stock is a name, a count and a price. The shop wants to
-know what it all is worth ([inventory.rhom](../../examples/book/09-errors/inventory.rhom)):
+know what it all is worth ([inventory.mira](../../examples/book/09-errors/inventory.mira)):
 
 ```
 let stock = """
@@ -53,22 +53,22 @@ Two lines are wrong: somebody typed `two` for a count, and the ink has no
 price. Run it:
 
 ```
-$ rhom examples/book/09-errors/inventory.rhom
+$ mira examples/book/09-errors/inventory.mira
 error: `*` is not defined for none and a float
-  at examples/book/09-errors/inventory.rhom:19:11
+  at examples/book/09-errors/inventory.mira:19:11
   19 |     count * price
      |           ^
   hint: one side is `none`: perhaps a map has no such key, a function ended without giving a value, or an `if` has no `else`
   backtrace:
-    [0] value      at examples/book/09-errors/inventory.rhom:19:11
-    [1] total      at examples/book/09-errors/inventory.rhom:25:16
-    [2] main       at examples/book/09-errors/inventory.rhom:31:17
+    [0] value      at examples/book/09-errors/inventory.mira:19:11
+    [1] total      at examples/book/09-errors/inventory.mira:25:16
+    [2] main       at examples/book/09-errors/inventory.mira:31:17
     [3] top level  at <start>:1:1
 ```
 
 ## Reading an error
 
-Every error Rhom reports has the same parts, in the same order.
+Every error Mira reports has the same parts, in the same order.
 
 ![The four parts of an error message](figures/09-error-message.svg)
 
@@ -85,7 +85,7 @@ Every error Rhom reports has the same parts, in the same order.
 The hints know the habits of other languages:
 
 ```
-$ rhom -e 'let x = 2
+$ mira -e 'let x = 2
 if x = 2 { 1 } else { 0 }'
 error: expected `{`, found `=`
   at <-e>:2:6
@@ -98,7 +98,7 @@ A name that is nearly right gets a suggestion:
 
 ```
 error: `lenght` is not defined
-  at w.rhom:7:11
+  at w.mira:7:11
   7 |     print(lenght("abc"))
     |           ^
   hint: did you mean `length`?
@@ -108,7 +108,7 @@ And where the types on both sides are known, a mistake is found before
 anything runs:
 
 ```
-$ rhom -e '1 + "a"'
+$ mira -e '1 + "a"'
 error: `+` is not defined for an int and a str
   at <-e>:1:3
   1 | 1 + "a"
@@ -127,7 +127,7 @@ ordinary answer to "what number is this text?", so `parse_int` and
 `parse_float` answer `none` and leave the decision to the caller. A map does
 the same for a key it does not have.
 
-The second version ([inventory2.rhom](../../examples/book/09-errors/inventory2.rhom))
+The second version ([inventory2.mira](../../examples/book/09-errors/inventory2.mira))
 follows their lead. Its `item` gives an `Item`, or `none` for a line it
 cannot read, and the type says so: `Item?`.
 
@@ -161,7 +161,7 @@ The caller takes the two cases apart with `match`:
 ```
 
 ```
-$ rhom examples/book/09-errors/inventory2.rhom
+$ mira examples/book/09-errors/inventory2.mira
 skipped: easel, two, 45.00
 skipped: ink, 30
 the stock is worth 124.00, with 2 lines skipped
@@ -185,7 +185,7 @@ try.
 `assert(condition, message)` is the short form for a thing that must be
 true.
 
-The third version ([inventory3.rhom](../../examples/book/09-errors/inventory3.rhom))
+The third version ([inventory3.mira](../../examples/book/09-errors/inventory3.mira))
 makes `item` give an `Item` or raise an error that says which line, and
 what is wrong with it:
 
@@ -285,7 +285,7 @@ fn stock_text(path) -> str {
 Now the same data that broke the first program:
 
 ```
-$ rhom examples/book/09-errors/inventory3.rhom examples/book/09-errors/stock.txt
+$ mira examples/book/09-errors/inventory3.mira examples/book/09-errors/stock.txt
 brush      12 at   3.50
 canvas      4 at  18.00
 paper     200 at   0.05
@@ -297,7 +297,7 @@ problem: line 4 has 2 parts, not 3
 and a file that is not there:
 
 ```
-$ rhom examples/book/09-errors/inventory3.rhom nope.txt
+$ mira examples/book/09-errors/inventory3.mira nope.txt
 note: there is no file "nope.txt"; using the built-in stock
 brush      12 at   3.50
 canvas      4 at  18.00
@@ -323,7 +323,7 @@ dropped is a bug with its evidence thrown away.
 So far an uncaught error ended the program, as it would in most languages:
 the stack is gone, and all that is left is the message.
 
-At Rhom's prompt, and in a program started with `--break`, it goes
+At Mira's prompt, and in a program started with `--break`, it goes
 otherwise. The error does **not** unwind the stack. The failing operation
 stops where it is and hands you a prompt *inside* the function that failed,
 with every caller still waiting above it.
@@ -331,11 +331,11 @@ with every caller still waiting above it.
 Go back to the first, trusting program:
 
 ```
-$ rhom --break examples/book/09-errors/inventory.rhom
+$ mira --break examples/book/09-errors/inventory.mira
 break: `*` is not defined for none and a float
-  [0] value      at examples/book/09-errors/inventory.rhom:19:11
-  [1] total      at examples/book/09-errors/inventory.rhom:25:16
-  [2] main       at examples/book/09-errors/inventory.rhom:31:17
+  [0] value      at examples/book/09-errors/inventory.mira:19:11
+  [1] total      at examples/book/09-errors/inventory.mira:25:16
+  [2] main       at examples/book/09-errors/inventory.mira:31:17
   [3] top level  at <start>:1:1
   hint: one side is `none`: perhaps a map has no such key, a function ended without giving a value, or an `if` has no `else`
 break[0]>
@@ -353,7 +353,7 @@ break[0]> ,locals
   price = 45.0
 ```
 
-There is the culprit. Anything that is not a comma command is Rhom code,
+There is the culprit. Anything that is not a comma command is Mira code,
 evaluated in that frame, with its variables in scope:
 
 ```
@@ -366,13 +366,13 @@ had come:
 
 ```
 break[0]> ,frame 1
-  [1] total      at examples/book/09-errors/inventory.rhom:25:16
+  [1] total      at examples/book/09-errors/inventory.mira:25:16
 break[1]> ,locals
   text = "brush, 12, 3.50\ncanvas, 4, 18.00\neasel, two, 45.00\nink, 30\npaper, 200, 0.05"
   sum = 114.0
   line = "easel, two, 45.00"
 break[1]> ,frame 0
-  [0] value      at examples/book/09-errors/inventory.rhom:19:11
+  [0] value      at examples/book/09-errors/inventory.mira:19:11
 ```
 
 This is a debugger with no separate program to learn, no breakpoints to set
@@ -390,9 +390,9 @@ easel worth nothing, and carry on":
 ```
 break[0]> ,return 0.0
 break: index 2 is out of range for an array of length 2
-  [0] value      at examples/book/09-errors/inventory.rhom:18:29
-  [1] total      at examples/book/09-errors/inventory.rhom:25:16
-  [2] main       at examples/book/09-errors/inventory.rhom:31:17
+  [0] value      at examples/book/09-errors/inventory.mira:18:29
+  [1] total      at examples/book/09-errors/inventory.mira:25:16
+  [2] main       at examples/book/09-errors/inventory.mira:31:17
   [3] top level  at <start>:1:1
   hint: the indices of this array go from 0 to 1
 break[0]>
@@ -490,7 +490,7 @@ that one itself.
 
 ## Stopping a program that will not stop
 
-Some bugs raise no error. [root.rhom](../../examples/book/09-errors/root.rhom)
+Some bugs raise no error. [root.mira](../../examples/book/09-errors/root.mira)
 finds a square root by halving a range, and never finishes:
 
 ```
@@ -512,11 +512,11 @@ Ctrl-C stops it, at the same break prompt. It is not an error, so the
 program can go on afterwards:
 
 ```
-$ rhom --break examples/book/09-errors/root.rhom
+$ mira --break examples/book/09-errors/root.mira
 ^Cbreak: interrupted
-  [0] square     at examples/book/09-errors/root.rhom:7:14
-  [1] root       at examples/book/09-errors/root.rhom:15:12
-  [2] main       at examples/book/09-errors/root.rhom:21:37
+  [0] square     at examples/book/09-errors/root.mira:7:14
+  [1] root       at examples/book/09-errors/root.mira:15:12
+  [2] main       at examples/book/09-errors/root.mira:21:37
   [3] top level  at <start>:1:1
   ,continue goes on; ,step ,next ,out go on a step; ,abort gives up
 break[0]>
@@ -539,8 +539,8 @@ statement. `,next` gets out of `square` and to the next turn of the loop in
 ```
 break[0]> ,next
 break: stopped at a step
-  [0] root       at examples/book/09-errors/root.rhom:13:19
-  [1] main       at examples/book/09-errors/root.rhom:21:37
+  [0] root       at examples/book/09-errors/root.mira:13:19
+  [1] main       at examples/book/09-errors/root.mira:21:37
   [2] top level  at <start>:1:1
   ,continue goes on; ,step ,next ,out go on a step; ,abort gives up
 break[0]> ,locals
@@ -561,15 +561,15 @@ The loop waits for a difference of exactly 0 that will never come.
 ```
 break[0]> ,step
 break: stopped at a step
-  [0] square     at examples/book/09-errors/root.rhom:7:14
-  [1] root       at examples/book/09-errors/root.rhom:15:12
-  [2] main       at examples/book/09-errors/root.rhom:21:37
+  [0] square     at examples/book/09-errors/root.mira:7:14
+  [1] root       at examples/book/09-errors/root.mira:15:12
+  [2] main       at examples/book/09-errors/root.mira:21:37
   [3] top level  at <start>:1:1
   ,continue goes on; ,step ,next ,out go on a step; ,abort gives up
 break[0]> ,out
 break: stopped at a step
-  [0] root       at examples/book/09-errors/root.rhom:13:19
-  [1] main       at examples/book/09-errors/root.rhom:21:37
+  [0] root       at examples/book/09-errors/root.mira:13:19
+  [1] main       at examples/book/09-errors/root.mira:21:37
   [2] top level  at <start>:1:1
   ,continue goes on; ,step ,next ,out go on a step; ,abort gives up
 ```
@@ -584,7 +584,7 @@ the square root of 2 is 1.414213562373095
 ```
 
 The lasting cure is a loop that stops when the range is narrow enough,
-`while hi - lo > 1e-12`, which is [root2.rhom](../../examples/book/09-errors/root2.rhom).
+`while hi - lo > 1e-12`, which is [root2.mira](../../examples/book/09-errors/root2.mira).
 
 ## The commands, in one place
 
@@ -602,23 +602,23 @@ The lasting cure is a loop that stops when the range is narrow enough,
 
 Two things to know:
 
-- A program run with `rhom -O` keeps no record of its locals, to run faster.
+- A program run with `mira -O` keeps no record of its locals, to run faster.
   `,locals` in such a frame says so. Debug without `-O`.
 - Without `--break`, a program run from the command line reports the error
   and ends with a failing exit status, which is what a script wants.
 
 ## Try it
 
-1. Break `inventory.rhom` again and use `,return` to count the easel as 2
+1. Break `inventory.mira` again and use `,return` to count the easel as 2
    in stock. Which expression failed, and so what value must you give? What
    is the stock worth now?
-2. In `inventory3.rhom`, move the `try` from around one line to around the
+2. In `inventory3.mira`, move the `try` from around one line to around the
    whole `for` loop. Run it on `stock.txt`. What is lost?
 3. Add a fourth part to a line of `stock.txt` and read the report. Then
    make `item` accept a fourth part, a supplier's name, when it is there.
-4. `inventory3.rhom` keeps the message of each problem. Keep the hint too,
+4. `inventory3.mira` keeps the message of each problem. Keep the hint too,
    and print it under the problem when it is not `""`.
-5. Run `root.rhom` with `--break`, interrupt it, and instead of assigning
+5. Run `root.mira` with `--break`, interrupt it, and instead of assigning
    `hi = lo`, mend the loop in the file, `reload root`, and `,restart` the
    frame of `root`. (`,frames` tells you its number.)
 

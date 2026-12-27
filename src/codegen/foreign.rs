@@ -44,7 +44,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
     pub(super) fn ccall(&mut self, c: &CCall, pos: Pos) -> R<TV<'c>> {
         if self.capture.is_some_and(|capture| capture.target == crate::aot::For::Wasm) {
             return Err(Diagnostic::new(format!("`{}` is a C function, and a program built for wasm cannot call C yet", c.name), pos)
-                .hint("`rhom build --native` builds a program for this machine, which can; so can running it with `rhom`"));
+                .hint("`mira build --native` builds a program for this machine, which can; so can running it with `mira`"));
         }
         let sig = CSig { params: c.params.iter().map(|(_, ty)| ty.clone()).collect(), ret: c.ret.clone() };
         let low = sig.lower(self.ctx);
@@ -68,9 +68,9 @@ impl<'c, 'g> Codegen<'c, 'g> {
             // bytes are kept, as every result of the runtime is, until this function returns.
             let address = |cg: &Self, def: Option<ffi::Def>, by_value: bool| -> R<PointerValue<'c>> {
                 let [tag, bits] = cg.words(cg.boxed(tv)?)?;
-                let packed = cg.check(cg.rt(cstruct::rhom_pack as *const () as usize, &[tag, bits, place(false, def, by_value), cg.int(0)])?)?;
+                let packed = cg.check(cg.rt(cstruct::mira_pack as *const () as usize, &[tag, bits, place(false, def, by_value), cg.int(0)])?)?;
                 let [tag, bits] = cg.words(packed)?;
-                let addr = cg.check(cg.rt(ffi::rhom_address as *const () as usize, &[tag, bits, place(false, def, by_value), cg.int(0)])?)?;
+                let addr = cg.check(cg.rt(ffi::mira_address as *const () as usize, &[tag, bits, place(false, def, by_value), cg.int(0)])?)?;
                 cg.to_ptr(cg.bits(addr)?)
             };
             match ty {
@@ -79,9 +79,9 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 CType::Bool => args.push(self.b.build_int_z_extend(tv.v.into_int_value(), self.ctx.i32_type(), "c")?.into()),
                 CType::CStr => {
                     // The copy that ends in a zero byte is kept in the same way.
-                    let copy = self.rt(ffi::rhom_cstr as *const () as usize, &self.words(tv.v.into_struct_value())?)?;
+                    let copy = self.rt(ffi::mira_cstr as *const () as usize, &self.words(tv.v.into_struct_value())?)?;
                     let [tag, bits] = self.words(copy)?;
-                    let addr = self.check(self.rt(ffi::rhom_address as *const () as usize, &[tag, bits, place(true, None, false), self.int(0)])?)?;
+                    let addr = self.check(self.rt(ffi::mira_address as *const () as usize, &[tag, bits, place(true, None, false), self.int(0)])?)?;
                     args.push(self.to_ptr(self.bits(addr)?)?.into());
                 }
                 CType::Ptr(pointee) => args.push(address(self, *pointee, false)?.into()),
@@ -100,7 +100,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 CType::Callback(callback) => {
                     let [tag, bits] = self.words(tv.v.into_struct_value())?;
                     let callback: &'static CSig = Box::leak(callback.clone());
-                    let addr = self.check(self.rt(ffi::rhom_callback as *const () as usize, &[tag, bits, self.addr(callback), place(false, None, false), self.int(0)])?)?;
+                    let addr = self.check(self.rt(ffi::mira_callback as *const () as usize, &[tag, bits, self.addr(callback), place(false, None, false), self.int(0)])?)?;
                     args.push(self.to_ptr(self.bits(addr)?)?.into());
                 }
                 CType::Void | CType::Floats(_) => unreachable!("not the type of a parameter"),
@@ -126,7 +126,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             }
             CType::CStr => {
                 let addr = self.to_int(result().into_pointer_value())?;
-                any(self.rt(ffi::rhom_from_cstr as *const () as usize, &[addr])?)
+                any(self.rt(ffi::mira_from_cstr as *const () as usize, &[addr])?)
             }
             CType::Ptr(_) | CType::Callback(_) => any(self.make(self.int(value::PTR), self.to_int(result().into_pointer_value())?)?),
             CType::Struct(def) => {
@@ -143,7 +143,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                         }
                     }
                 }
-                any(self.rt(cstruct::rhom_unpack as *const () as usize, &[self.to_int(room)?, self.addr(def.0)])?)
+                any(self.rt(cstruct::mira_unpack as *const () as usize, &[self.to_int(room)?, self.addr(def.0)])?)
             }
             CType::Floats(_) => unreachable!("not the type of a result"),
             ty => TV { ty: Ty::Int, v: self.from_c_int(result().into_int_value(), ty)?.into() },

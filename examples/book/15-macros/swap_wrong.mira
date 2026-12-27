@@ -1,0 +1,23 @@
+// The error that `fail` gives: this program fails on purpose, to show it.
+//
+//     mira examples/book/15-macros/swap_wrong.mira
+
+macro swap(a, b) {
+    if kind(a) != "name" {
+        fail(a, "swap! needs two variable names, and this is not one")
+    }
+    if kind(b) != "name" {
+        fail(b, "swap! needs two variable names, and this is not one")
+    }
+    quote {
+        let t = $a
+        $a = $b
+        $b = t
+    }
+}
+
+fn main() {
+    var low = 9
+    var high = 4
+    swap!(low, high + 1)
+}

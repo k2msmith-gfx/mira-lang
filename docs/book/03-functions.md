@@ -1,6 +1,6 @@
 # 3. Functions and closures
 
-Functions are where Rhom's programs live, and they are values like any
+Functions are where Mira's programs live, and they are values like any
 other: you can pass one, give one back, and keep one in an array. This
 chapter builds a function plotter in three steps, and by the end it plots
 functions made by other functions.
@@ -9,7 +9,7 @@ functions made by other functions.
 
 ## Defining and calling
 
-`functions.rhom` has the small points in one place.
+`functions.mira` has the small points in one place.
 
 ```
 /// Parameters after the first have defaults, so a call may leave them out.
@@ -53,7 +53,7 @@ definition:
 
 ```
 error: `greet` takes 3 arguments, but this call gives it 4
-  at n.rhom:25:11
+  at n.mira:25:11
   25 |     print(greet("x", 1, 2, 3))
      |           ^
   note: `greet` is defined as `fn greet(name, greeting = "Hello", mark = "!")`
@@ -121,7 +121,7 @@ leaves gaps.
 
 ## Defaults and named arguments
 
-`plot2.rhom` fixes the gaps and lets the caller choose a colour and a
+`plot2.mira` fixes the gaps and lets the caller choose a colour and a
 range.
 
 ```
@@ -228,10 +228,10 @@ print(a(), b())
 ```
 
 `a` has been called three times, `b` once, and they do not share `n`.
-This is the nearest thing Rhom has to an object with private state, and
+This is the nearest thing Mira has to an object with private state, and
 it is often all you need.
 
-`plot3.rhom` has two more functions of this kind.
+`plot3.mira` has two more functions of this kind.
 
 ```
 /// The function whose value at x is the slope of f at x.
@@ -313,7 +313,7 @@ print(3 |> pow(2), 3.pow(2), pow(3, 2))
 The dot reads best when the function belongs with the value, as in
 `img.save("plot.png")`: `save` is an ordinary function whose first
 parameter is an image. The pipeline reads best for a chain of steps.
-Chapter 7 comes back to this, because it is how Rhom has methods without
+Chapter 7 comes back to this, because it is how Mira has methods without
 classes.
 
 ## Recursion
@@ -336,7 +336,7 @@ print([1, 2, 3, 4, 5] |> map(factorial))
 ```
 
 Because `if` is an expression, the whole function is one expression.
-`factorial(21)` does not fit in an int, and Rhom says so rather than give
+`factorial(21)` does not fit in an int, and Mira says so rather than give
 a wrong number.
 
 ## Try it

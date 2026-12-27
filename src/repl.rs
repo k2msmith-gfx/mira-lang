@@ -135,7 +135,7 @@ pub fn break_prompt(image: &Image, error: &Raised, frames: &[LiveFrame], out: &m
                                 let file = file.map_or(String::new(), |f| format!(" of {}", f.display()));
                                 writeln!(out, "  `{name}` is in the sealed module `{module}`, so its variables are not kept; to see them, take `seal` out of the file{file}, `reload {module}`, then `,restart {selected}`")
                             }
-                            None => writeln!(out, "  this code was compiled fast, without its variables, as `rhom -O` does; run it without -O to see them (in rayed: turn Fast code off, then `,restart {selected}`)"),
+                            None => writeln!(out, "  this code was compiled fast, without its variables, as `mira -O` does; run it without -O to see them (in rayed: turn Fast code off, then `,restart {selected}`)"),
                         };
                     }
                     _ if locals.is_empty() => {
@@ -245,7 +245,7 @@ fn command(session: &Session, line: &str) -> bool {
         (",help", _) => println!("{HELP}"),
         (",load", path) if !path.is_empty() => match std::fs::read_to_string(path) {
             Ok(src) => {
-                // A file of a package brings the packages it needs, as `rhom run` does.
+                // A file of a package brings the packages it needs, as `mira run` does.
                 let dir = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
                 match session.image.adopt_package(dir, true) {
                     Ok(Some(name)) => println!("in the package `{name}`"),
@@ -300,7 +300,7 @@ pub fn run(session: &Session) {
     let stdin = io::stdin();
     let interactive = stdin.is_terminal();
     if interactive {
-        println!("rhom {}  (,help for commands)", env!("CARGO_PKG_VERSION"));
+        println!("mira {}  (,help for commands)", env!("CARGO_PKG_VERSION"));
         interrupt_on_ctrl_c();
         break_on_errors(session.image.clone());
     }
@@ -355,7 +355,7 @@ mod tests {
             let mut out = out.lock().unwrap();
             break_prompt(&prompt_image, error, frames, &mut *out, &mut |_| lines.pop_front())
         })));
-        let result = image.eval(src, "test.rhom").map_err(|d| format!("{} (shown at the break prompt: {})", d.msg, d.broke));
+        let result = image.eval(src, "test.mira").map_err(|d| format!("{} (shown at the break prompt: {})", d.msg, d.broke));
         runtime::set_break_handler(None);
         let text = String::from_utf8(written.lock().unwrap().clone()).unwrap();
         (result, text)
@@ -365,13 +365,13 @@ mod tests {
     fn the_break_prompt_inspects_changes_and_continues() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("fn area(r) {\n    let k = 3\n    k * r * r\n}\nfn total(a, b) { area(a) + area(b) }", "shapes.rhom").unwrap();
+        image.eval("fn area(r) {\n    let k = 3\n    k * r * r\n}\nfn total(a, b) { area(a) + area(b) }", "shapes.mira").unwrap();
         // The failing `k * r` is given the value 6, after `r` is given the value 2: the code goes on from there.
         let (result, text) = with_break_prompt(&image, "total(1, \"two\")", &[",locals", "k + 1", ",frame 1", ",locals", "a + 10", ",frame 0", "r = 2", ",return k * r"]);
         assert_eq!(result, Ok(Some("15".to_string())));
         assert_eq!(
             text,
-            "break: `*` is not defined for an int and a str\n  [0] area       at shapes.rhom:3:7\n  [1] total      at shapes.rhom:5:28\n  [2] top level  at test.rhom:1:1\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\n  r = \"two\"\n  k = 3\n4\n  [1] total      at shapes.rhom:5:28\n  a = 1\n  b = \"two\"\n11\n  [0] area       at shapes.rhom:3:7\n"
+            "break: `*` is not defined for an int and a str\n  [0] area       at shapes.mira:3:7\n  [1] total      at shapes.mira:5:28\n  [2] top level  at test.mira:1:1\n  hint: a str is text, not a number; `int(...)` or `float(...)` reads a number from text\n  r = \"two\"\n  k = 3\n4\n  [1] total      at shapes.mira:5:28\n  a = 1\n  b = \"two\"\n11\n  [0] area       at shapes.mira:3:7\n"
         );
         // `,abort` gives up: the error unwinds, already shown. The end of input does the same.
         let (result, text) = with_break_prompt(&image, "total(1, \"two\")", &["nonsense +", ",frame 7", ",abort"]);
@@ -379,8 +379,8 @@ mod tests {
         assert!(text.ends_with("error: expected an expression, found end of input\n  at <break>:1:11\n  1 | nonsense +\n    |           ^\n  hint: the line ends after `+`, which needs a value on its right\nerror: `,frame` needs a number from 0 to 2\n"), "{text}");
         assert!(with_break_prompt(&image, "total(1, \"two\")", &[]).0.is_err());
         // A typed function: the value given must have the type the code relies on.
-        image.eval("fn ratio(a: int, b: int) -> int { a / b }", "shapes.rhom").unwrap();
-        assert_eq!(with_break_prompt(&image, "ratio(7, 0)", &[",locals", ",return a"]), (Ok(Some("7".to_string())), "break: an int cannot be divided by zero\n  [0] ratio      at shapes.rhom:1:37\n  [1] top level  at test.rhom:1:1\n  hint: check that the number on the right is not 0 before dividing\n  a = 7\n  b = 0\n".to_string()));
+        image.eval("fn ratio(a: int, b: int) -> int { a / b }", "shapes.mira").unwrap();
+        assert_eq!(with_break_prompt(&image, "ratio(7, 0)", &[",locals", ",return a"]), (Ok(Some("7".to_string())), "break: an int cannot be divided by zero\n  [0] ratio      at shapes.mira:1:37\n  [1] top level  at test.mira:1:1\n  hint: check that the number on the right is not 0 before dividing\n  a = 7\n  b = 0\n".to_string()));
         // A value of another type is an error of its own, which can only be aborted.
         let (result, text) = with_break_prompt(&image, "ratio(7, 0)", &[",return \"lots\"", ",return 3"]);
         assert!(result.is_err() && text.ends_with("use ,abort\n"), "{text}");
@@ -389,12 +389,12 @@ mod tests {
         let (result, text) = with_break_prompt(&image, "let (a, b) = 5", &[",return 1"]);
         assert!(result.is_err() && text.ends_with("error: the code cannot go on from this error with a value; use ,abort\n"), "{text}");
         // Vectors are shown, read and given like any other value.
-        image.eval("fn tilt(v: vec3, k) -> vec3 {\n    let up = vec3(0, 1, 0)\n    v + up * k\n}", "shapes.rhom").unwrap();
+        image.eval("fn tilt(v: vec3, k) -> vec3 {\n    let up = vec3(0, 1, 0)\n    v + up * k\n}", "shapes.mira").unwrap();
         let (result, text) = with_break_prompt(&image, "tilt(vec3(1), \"a\")", &[",locals", "up.y + v.x", ",return up * 9"]);
         assert_eq!(result, Ok(Some("vec3(1.0, 10.0, 1.0)".to_string())));
         assert!(text.ends_with("  v = vec3(1.0, 1.0, 1.0)\n  k = \"a\"\n  up = vec3(0.0, 1.0, 0.0)\n2.0\n"), "{text}");
         // Without a break prompt the same error is reported with its backtrace.
-        let d = image.eval("ratio(7, 0)", "test.rhom").unwrap_err();
+        let d = image.eval("ratio(7, 0)", "test.mira").unwrap_err();
         assert!(!d.broke && d.trace.len() == 2);
     }
     #[test]
@@ -402,7 +402,7 @@ mod tests {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
         // Nearly all the time goes in `count`'s loop, so that is where Ctrl-C stops it.
-        image.eval("fn count(n) {\n    var i = 0\n    while i < n { i = i + 1 }\n    i\n}\nfn spin(turns) {\n    var k = 0\n    while k < turns {\n        k = k + 1\n        count(40000000)\n    }\n    k\n}", "spin.rhom").unwrap();
+        image.eval("fn count(n) {\n    var i = 0\n    while i < n { i = i + 1 }\n    i\n}\nfn spin(turns) {\n    var k = 0\n    while k < turns {\n        k = k + 1\n        count(40000000)\n    }\n    k\n}", "spin.mira").unwrap();
         let interrupter = std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_millis(100));
             runtime::interrupt();
@@ -412,9 +412,9 @@ mod tests {
         interrupter.join().unwrap();
         assert_eq!(result, Ok(Some("3".into())), "{text}");
         let breaks: Vec<&str> = text.lines().filter(|l| l.starts_with("break: ") || l.starts_with("  [0] ")).collect();
-        assert_eq!(breaks[..2], ["break: interrupted", "  [0] count      at spin.rhom:3:13"], "{text}");
-        assert_eq!(breaks[2..4], ["break: stopped at a step", "  [0] count      at spin.rhom:3:13"], "{text}");
-        assert_eq!(breaks[4..6], ["break: stopped at a step", "  [0] spin       at spin.rhom:8:13"], "{text}");
+        assert_eq!(breaks[..2], ["break: interrupted", "  [0] count      at spin.mira:3:13"], "{text}");
+        assert_eq!(breaks[2..4], ["break: stopped at a step", "  [0] count      at spin.mira:3:13"], "{text}");
+        assert_eq!(breaks[4..6], ["break: stopped at a step", "  [0] spin       at spin.mira:8:13"], "{text}");
         assert!(text.contains("  k = "), "{text}");
         // An error cannot be stepped from.
         let (result, text) = with_break_prompt(&image, "count(\"x\")", &[",continue", ",abort"]);
@@ -425,16 +425,16 @@ mod tests {
     fn an_error_in_try_does_not_break() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("fn check(n) {\n    if n < 0 { error(\"n is negative\") }\n    n\n}", "checks.rhom").unwrap();
+        image.eval("fn check(n) {\n    if n < 0 { error(\"n is negative\") }\n    n\n}", "checks.mira").unwrap();
         // `error` stops at the break prompt like any error; `,return` gives the call to `error` a value, and `check` goes on.
         let (result, text) = with_break_prompt(&image, "check(-2) + 1", &[",locals", ",return 10"]);
         assert_eq!(result, Ok(Some("-1".to_string())));
-        assert!(text.starts_with("break: n is negative\n  [0] check      at checks.rhom:2:16\n"), "{text}");
+        assert!(text.starts_with("break: n is negative\n  [0] check      at checks.mira:2:16\n"), "{text}");
         // Inside `try` it goes to the `catch`, and the prompt is not shown.
         let (result, text) = with_break_prompt(&image, "try check(-2) catch e { e.message }", &[",return 10"]);
         assert_eq!((result, text), (Ok(Some("\"n is negative\"".to_string())), String::new()));
         // A `try` that is left by `return` or `break` no longer catches what comes after.
-        image.eval("fn first(xs) {\n    for x in xs { try { if x > 0 { return x } } catch { 0 } }\n    0\n}\nfn quit() {\n    while true { try { break } catch { 0 } }\n}", "checks.rhom").unwrap();
+        image.eval("fn first(xs) {\n    for x in xs { try { if x > 0 { return x } } catch { 0 } }\n    0\n}\nfn quit() {\n    while true { try { break } catch { 0 } }\n}", "checks.mira").unwrap();
         let (result, text) = with_break_prompt(&image, "quit()\nfirst([0, 4]) + check(-1)", &[",return 1"]);
         assert_eq!(result, Ok(Some("3".to_string())));
         assert!(text.starts_with("break: n is negative"), "{text}");
@@ -444,24 +444,24 @@ mod tests {
     fn restarting_a_frame() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("var calls = 0\nfn area(r) {\n    calls += 1\n    3 * r * r\n}\nfn total(a, b) { area(a) + area(b) }\nfn ratio(a: int, b: int) -> int { a / b }\nfn ratios(n: int) -> int { ratio(n, 0) + 1 }", "shapes.rhom").unwrap();
+        image.eval("var calls = 0\nfn area(r) {\n    calls += 1\n    3 * r * r\n}\nfn total(a, b) { area(a) + area(b) }\nfn ratio(a: int, b: int) -> int { a / b }\nfn ratios(n: int) -> int { ratio(n, 0) + 1 }", "shapes.mira").unwrap();
         // Fix `area` at the break prompt, then call it again with the arguments it was given.
         let (result, text) = with_break_prompt(&image, "total(1, \"two\")", &["fn area(r) { if r == \"two\" { 2 } else { r } }", ",restart 0"]);
         assert_eq!((result, text.lines().last()), (Ok(Some("5".to_string())), Some("area")));
         // A frame further out: `total` runs again from its start.
-        image.eval("fn area(r) {\n    calls += 1\n    3 * r * r\n}\ncalls = 0", "shapes.rhom").unwrap();
+        image.eval("fn area(r) {\n    calls += 1\n    3 * r * r\n}\ncalls = 0", "shapes.mira").unwrap();
         let (result, _) = with_break_prompt(&image, "total(1, \"two\")", &["fn area(r) { calls += 1\n if r == \"two\" { 2 } else { r } }", ",restart 1"]);
         // Two calls before the error, two after.
         assert_eq!(result, Ok(Some("3".to_string())));
-        assert_eq!(image.eval("calls", "t.rhom").unwrap(), Some("4".to_string()));
+        assert_eq!(image.eval("calls", "t.mira").unwrap(), Some("4".to_string()));
         // Typed code: the new definition may have other types, and the result is checked against the old.
         let (result, _) = with_break_prompt(&image, "ratios(6)", &["fn ratio(a: int, b: int) -> int { if b == 0 { a } else { a / b } }", ",restart 0"]);
         assert_eq!(result, Ok(Some("7".to_string())));
-        image.eval("fn ratio(a: int, b: int) -> int { a / b }", "shapes.rhom").unwrap();
+        image.eval("fn ratio(a: int, b: int) -> int { a / b }", "shapes.mira").unwrap();
         let (result, text) = with_break_prompt(&image, "ratios(6)", &["fn ratio(a: int, b: int) -> str { \"many\" }", ",restart 0", ",abort"]);
         assert!(result.is_err() && text.contains("break: the result of the call made again by `,restart` must be an int, but this is a str"), "{text}");
         // An error in the call made again breaks again.
-        image.eval("fn ratio(a: int, b: int) -> int { a / b }", "shapes.rhom").unwrap();
+        image.eval("fn ratio(a: int, b: int) -> int { a / b }", "shapes.mira").unwrap();
         let (result, text) = with_break_prompt(&image, "ratios(6)", &[",restart 0", ",return 2"]);
         assert_eq!(result, Ok(Some("3".to_string())));
         assert_eq!(text.matches("break: an int cannot be divided by zero").count(), 2, "{text}");
@@ -476,50 +476,50 @@ mod tests {
     fn a_struct_defined_again_at_the_break_prompt() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("struct Point { x: float, y: float }\nvar pts = [Point(1, 2), Point(3, 4)]\nfn sum(ps: [Point], k) -> float {\n    let m = 1.0 * k\n    var t = 0.0\n    for q in ps { t += q.y * m }\n    t\n}", "t.rhom").unwrap();
+        image.eval("struct Point { x: float, y: float }\nvar pts = [Point(1, 2), Point(3, 4)]\nfn sum(ps: [Point], k) -> float {\n    let m = 1.0 * k\n    var t = 0.0\n    for q in ps { t += q.y * m }\n    t\n}", "t.mira").unwrap();
         // `sum` is running, with `pts` as a `[Point]` of the old definition: the array keeps its type,
         // so the code goes on reading it safely; a value it does not hold by type is brought over.
         let (result, text) = with_break_prompt(&image, "sum(pts, \"k\")", &["struct Point { z: float = 1.0, y: float, x: float }", "pts", "Point(y: 0, x: 5).z", ",return 2.0"]);
         assert_eq!(result, Ok(Some("12.0".to_string())));
         assert!(text.ends_with("Point\n[Point(1.0, 2.0), Point(3.0, 4.0)]\n1.0\n"), "{text}");
         // Once nothing runs, defining it again brings the array over.
-        assert_eq!(image.eval("struct Point { z: float = 1.0, y: float, x: float }\npts", "t.rhom").unwrap(), Some("[Point(1.0, 2.0, 1.0), Point(1.0, 4.0, 3.0)]".to_string()));
+        assert_eq!(image.eval("struct Point { z: float = 1.0, y: float, x: float }\npts", "t.mira").unwrap(), Some("[Point(1.0, 2.0, 1.0), Point(1.0, 4.0, 3.0)]".to_string()));
     }
 
     #[test]
     fn inlined_functions_stay_live() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("fn sq(x: int) -> int { x * x }\nfn check(i: int) -> int { if i == 3 { error(\"at three\") }\n0 }\nfn total(n: int) -> int {\n    var t = 0\n    var i = 0\n    while i < n {\n        t += sq(i) + check(i)\n        i += 1\n    }\n    t\n}\nfn even(n: int) -> bool { if n == 0 { true } else { odd(n - 1) } }\nfn odd(n: int) -> bool { if n == 0 { false } else { even(n - 1) } }", "loop.rhom").unwrap();
+        image.eval("fn sq(x: int) -> int { x * x }\nfn check(i: int) -> int { if i == 3 { error(\"at three\") }\n0 }\nfn total(n: int) -> int {\n    var t = 0\n    var i = 0\n    while i < n {\n        t += sq(i) + check(i)\n        i += 1\n    }\n    t\n}\nfn even(n: int) -> bool { if n == 0 { true } else { odd(n - 1) } }\nfn odd(n: int) -> bool { if n == 0 { false } else { even(n - 1) } }", "loop.mira").unwrap();
         // `total` has `sq` and `check` in its own code. Stopped part way, `sq` is defined again:
         // the loop that is running uses the new one for the rest, as it would through the name.
         let (result, text) = with_break_prompt(&image, "total(6)", &[",frames", "fn sq(x: int) -> int { 100 }", ",return 0"]);
         // `sq(3)` ran before `check(3)` stopped; the two passes after it use the new `sq` (55 if they did not).
         assert_eq!(result, Ok(Some((1 + 4 + 9 + 100 + 100).to_string())));
-        assert!(text.starts_with("break: at three\n  [0] check      at loop.rhom:2:39\n  [1] total      at loop.rhom:8:22\n"), "{text}");
+        assert!(text.starts_with("break: at three\n  [0] check      at loop.mira:2:39\n  [1] total      at loop.mira:8:22\n"), "{text}");
         // Then `total` is compiled again with the new `sq`, quietly.
-        assert_eq!(image.eval("total(3)", "t.rhom").unwrap(), Some("300".to_string()));
+        assert_eq!(image.eval("total(3)", "t.mira").unwrap(), Some("300".to_string()));
         // Functions that call each other are not copied into each other without end.
-        assert_eq!(image.eval("(even(10), odd(7), even(7))", "t.rhom").unwrap(), Some("(true, true, false)".to_string()));
-        image.eval("fn odd(n: int) -> bool { n % 2 == 1 }", "loop.rhom").unwrap();
-        assert_eq!(image.eval("(even(10), even(7))", "t.rhom").unwrap(), Some("(true, false)".to_string()));
+        assert_eq!(image.eval("(even(10), odd(7), even(7))", "t.mira").unwrap(), Some("(true, true, false)".to_string()));
+        image.eval("fn odd(n: int) -> bool { n % 2 == 1 }", "loop.mira").unwrap();
+        assert_eq!(image.eval("(even(10), even(7))", "t.mira").unwrap(), Some("(true, false)".to_string()));
     }
 
     #[test]
     fn locals_of_a_sealed_module() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        let dir = std::env::temp_dir().join(format!("rhom-test-sealed-locals-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mira-test-sealed-locals-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("geo.rhom"), "seal\npub fn ratio(a: int, b: int) -> int {\n    let k = a + 1\n    k / b\n}\n").unwrap();
-        std::fs::write(dir.join("app.rhom"), "import geo\n").unwrap();
-        image.load_program(&dir.join("app.rhom")).unwrap();
+        std::fs::write(dir.join("geo.mira"), "seal\npub fn ratio(a: int, b: int) -> int {\n    let k = a + 1\n    k / b\n}\n").unwrap();
+        std::fs::write(dir.join("app.mira"), "import geo\n").unwrap();
+        image.load_program(&dir.join("app.mira")).unwrap();
         // The sealed module keeps no variables: `,locals` says so and how to see them.
         let (_, text) = with_break_prompt(&image, "import geo\ngeo.ratio(1, 0)", &[",locals", ",frame 1", ",locals", ",abort"]);
         assert!(text.contains("  `ratio` is in the sealed module `geo`, so its variables are not kept; to see them, take `seal` out of the file of "), "{text}");
         assert!(text.contains("`reload geo`, then `,restart 0`\n"), "{text}");
         // Unsealed and reloaded, `,restart` runs it again with its variables kept.
-        std::fs::write(dir.join("geo.rhom"), "pub fn ratio(a: int, b: int) -> int {\n    let k = a + 1\n    k / b\n}\n").unwrap();
+        std::fs::write(dir.join("geo.mira"), "pub fn ratio(a: int, b: int) -> int {\n    let k = a + 1\n    k / b\n}\n").unwrap();
         let (_, text) = with_break_prompt(&image, "import geo\ngeo.ratio(1, 0)", &["reload geo", ",restart 0", ",locals", ",abort"]);
         assert!(text.ends_with("  a = 1\n  b = 0\n  k = 2\n"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -529,13 +529,13 @@ mod tests {
     fn fast_code_switched_in_a_running_image() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("fn ratio(a: int, b: int) -> int {\n    let k = a + 1\n    k / b\n}\nfn twice(x: int) -> int { ratio(x, 1) * 2 }", "t.rhom").unwrap();
+        image.eval("fn ratio(a: int, b: int) -> int {\n    let k = a + 1\n    k / b\n}\nfn twice(x: int) -> int { ratio(x, 1) * 2 }", "t.mira").unwrap();
         // What is defined already is compiled again fast, as -O compiles it.
         image.set_fast(true).unwrap();
         assert!(image.fast());
-        assert_eq!(image.eval("twice(4)", "t.rhom").unwrap(), Some("10".to_string()));
+        assert_eq!(image.eval("twice(4)", "t.mira").unwrap(), Some("10".to_string()));
         let (_, text) = with_break_prompt(&image, "ratio(1, 0)", &[",locals", ",abort"]);
-        assert!(text.contains("this code was compiled fast, without its variables, as `rhom -O` does"), "{text}");
+        assert!(text.contains("this code was compiled fast, without its variables, as `mira -O` does"), "{text}");
         // And back: its variables are kept again.
         image.set_fast(false).unwrap();
         let (_, text) = with_break_prompt(&image, "ratio(1, 0)", &[",locals", ",abort"]);
@@ -546,7 +546,7 @@ mod tests {
     fn definitions_at_the_break_prompt() {
         let (_turn, image) = crate::image::tests::image();
         let image = Arc::new(image);
-        image.eval("enum Shape { Circle(r: float), Empty }\nfn size(s: Shape) {\n    var m = [\"a\": 1]\n    m[\"b\"] + 1\n}", "t.rhom").unwrap();
+        image.eval("enum Shape { Circle(r: float), Empty }\nfn size(s: Shape) {\n    var m = [\"a\": 1]\n    m[\"b\"] + 1\n}", "t.mira").unwrap();
         // A definition shows its name; maps and enums are shown and used in the frame.
         let (result, text) = with_break_prompt(&image, "size(Circle(2))", &[",locals", "m[\"b\"] = 2", "enum Shape { Circle(r: float), Empty }", "fn twice(x) { x * 2 }", "twice(m[\"b\"]) + s.r", ",return 0"]);
         assert_eq!(result, Ok(Some("0".to_string())));

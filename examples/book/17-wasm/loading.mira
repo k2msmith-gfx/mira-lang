@@ -1,0 +1,11 @@
+// What runs when: the lines outside any function run when the file is
+// loaded, and `mira build` loads the file.
+//
+//     mira build examples/book/17-wasm/loading.mira
+
+print("loading: making the table")
+let table = [0, 1, 2, 3, 4].map(fn(n) { n * n })
+
+fn main() {
+    print("main: the table is {table}")
+}

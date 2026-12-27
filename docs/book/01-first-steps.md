@@ -1,13 +1,13 @@
 # 1. First steps
 
-In this chapter you start Rhom, type at its prompt, run a program from a
+In this chapter you start Mira, type at its prompt, run a program from a
 file, and make your first picture: a gradient that grows into a sunset.
 
 ![A sunset: a dark sky that turns orange towards the horizon, with half a sun](images/01-sunset.png)
 
-## What Rhom is
+## What Mira is
 
-Rhom is a language for graphics work. It looks like C or Rust, with braces
+Mira is a language for graphics work. It looks like C or Rust, with braces
 and infix operators, and it is compiled to machine code. But it is used the
 way a Lisp or a Smalltalk is used: the program stays running while you
 change it.
@@ -23,36 +23,36 @@ Three things set it apart from the language you know:
   program runs, and the next call uses the new one. Chapter 11 is about
   that, but you will meet it in five minutes.
 
-## Getting Rhom
+## Getting Mira
 
-Rhom is built from its source with Rust and LLVM. The repository has a Nix
+Mira is built from its source with Rust and LLVM. The repository has a Nix
 flake that brings both:
 
 ```
-git clone https://github.com/k2msmith-gfx/rhom
-cd rhom
+git clone https://github.com/k2msmith-gfx/mira
+cd mira
 nix develop
 cargo build --release
 ```
 
-The program is then `target/release/rhom`. Put it on your `PATH`, or write
-the path out where this book says `rhom`.
+The program is then `target/release/mira`. Put it on your `PATH`, or write
+the path out where this book says `mira`.
 
 ```
-$ rhom -e '1 + 2'
+$ mira -e '1 + 2'
 3
 ```
 
 `-e` evaluates one expression, prints its value and leaves. It is handy for
-a quick sum, and for checking that Rhom is there.
+a quick sum, and for checking that Mira is there.
 
 ## The prompt
 
-`rhom` with nothing after it opens a prompt.
+`mira` with nothing after it opens a prompt.
 
 ```
-$ rhom
-rhom 0.1.0  (,help for commands)
+$ mira
+mira 0.1.0  (,help for commands)
 main> 1 + 2
 3
 main> let r = 2.0
@@ -99,7 +99,7 @@ is true inside a program that has been running for an hour.
 ![What you type is compiled a form at a time; each name in the image points at its machine code](figures/01-live-image.svg)
 
 The running program is called the **image**. A *form* is one whole thing
-at the top level: a `fn`, a `let`, a `struct`, an expression. Rhom compiles
+at the top level: a `fn`, a `let`, a `struct`, an expression. Mira compiles
 each form by itself, which takes a few milliseconds, so there is no
 "build" to wait for.
 
@@ -116,14 +116,14 @@ error: `x` is not defined
   hint: define it before this line runs, with `let x = ...` or `fn x() { ... }`
 ```
 
-Every error in Rhom has these parts: what is wrong, where, the line with a
+Every error in Mira has these parts: what is wrong, where, the line with a
 mark under the place, and usually a hint that says what to try. Read the
 hint. Chapter 9 is about errors, and about the break prompt that lets you
 look around inside a program that has stopped.
 
 ### Asking the prompt
 
-A line that starts with a comma is a command to the prompt, not Rhom code.
+A line that starts with a comma is a command to the prompt, not Mira code.
 
 ```
 main> ,doc mix
@@ -140,27 +140,27 @@ main> ,help
   ,quit        leave (so does Ctrl-D)
 ```
 
-`,apropos` is the one to remember when you wonder whether Rhom has a
+`,apropos` is the one to remember when you wonder whether Mira has a
 function for something: `,apropos sqrt`, `,apropos file`.
 
 ## A program in a file
 
-A program is a file whose name ends in `.rhom`, with a function `main`.
+A program is a file whose name ends in `.mira`, with a function `main`.
 
 ```
-// The smallest program: `rhom hello.rhom` loads the file and calls main().
+// The smallest program: `mira hello.mira` loads the file and calls main().
 
 fn main() {
-    print("Hello, Rhom")
+    print("Hello, Mira")
 }
 ```
 
 ```
-$ rhom examples/book/01-first-steps/hello.rhom
-Hello, Rhom
+$ mira examples/book/01-first-steps/hello.mira
+Hello, Mira
 ```
 
-`rhom FILE` compiles every form in the file, in order, and then calls
+`mira FILE` compiles every form in the file, in order, and then calls
 `main()`. Comments start with `//` and run to the end of the line.
 
 Every program in this book is in `examples/book`, in a directory named
@@ -188,7 +188,7 @@ fn main() {
 ```
 
 ```
-$ rhom examples/book/01-first-steps/gradient.rhom
+$ mira examples/book/01-first-steps/gradient.mira
 wrote gradient.png, 480 by 240
 ```
 
@@ -207,7 +207,7 @@ wrote gradient.png, 480 by 240
 ## From gradient to sunset
 
 The gradient computes its colour in the middle of two loops. The next
-version, `sunset.rhom`, moves that work into small functions. The loops
+version, `sunset.mira`, moves that work into small functions. The loops
 stay the same from now on; the picture is all in `colour`.
 
 ```
@@ -236,7 +236,7 @@ fn colour(u, v) {
 }
 ```
 
-There is a good deal of Rhom in these twenty lines.
+There is a good deal of Mira in these twenty lines.
 
 - **`let` at the top level** names a value for the whole file.
 - **`mix(a, b, t)`** is `a` when `t` is 0, `b` when `t` is 1, and a blend in
@@ -254,7 +254,7 @@ There is a good deal of Rhom in these twenty lines.
   prompt shows them.
 
 These names, `mix`, `length`, `smoothstep`, come from GLSL, the language
-of shaders. If you have written a shader, you know most of Rhom's maths
+of shaders. If you have written a shader, you know most of Mira's maths
 already.
 
 `main` is the two loops again:
@@ -281,9 +281,9 @@ example's directory and load the file:
 
 ```
 $ cd examples/book/01-first-steps
-$ rhom
-rhom 0.1.0  (,help for commands)
-main> ,load sunset.rhom
+$ mira
+mira 0.1.0  (,help for commands)
+main> ,load sunset.mira
 sky
 sun
 colour
@@ -316,8 +316,8 @@ one keystroke.
 ## A picture in a window
 
 Saving a file and opening it is a slow way to look at a picture. The
-package `screen`, which comes with Rhom, puts an image in a window.
-`sunset2.rhom` is the sunset with a sun that goes down:
+package `screen`, which comes with Mira, puts an image in a window.
+`sunset2.mira` is the sunset with a sun that goes down:
 
 ```
 import screen
@@ -348,7 +348,7 @@ fn main() {
 ```
 
 ```
-$ rhom examples/book/01-first-steps/sunset2.rhom
+$ mira examples/book/01-first-steps/sunset2.mira
 ```
 
 `sun` and `colour` now take the sun's height, `at`, and the two loops have
@@ -384,7 +384,7 @@ At the prompt the window stays open while you type, so the picture and
 the code that makes it are side by side:
 
 ```
-main> ,load sunset2.rhom
+main> ,load sunset2.mira
 sky
 sun
 colour
@@ -409,12 +409,12 @@ has the pink one, in the same window.
 is whether a key is held down, `screen.pressed(screen.KEY_SPACE)` whether
 it went down just now, and `screen.mouse()` is the pixel of the image
 under the mouse, as a `vec2`. `,doc screen.mouse` at the prompt says more,
-and `lib/screen/screen.rhom` is short enough to read.
+and `lib/screen/screen.mira` is short enough to read.
 
 ## A picture from a file
 
 `load_image(path)` is the other direction from `save`: it reads a PNG or a
-JPEG file and gives an image. `night.rhom` loads `evening.jpg`, which lies
+JPEG file and gives an image. `night.mira` loads `evening.jpg`, which lies
 beside it, and changes every pixel:
 
 ```
@@ -438,7 +438,7 @@ fn main() {
 
 ```
 $ cd examples/book/01-first-steps
-$ rhom night.rhom
+$ mira night.mira
 wrote night.png, 480 by 240
 ```
 
@@ -450,7 +450,7 @@ wrote night.png, 480 by 240
   on these names.
 - `vec3(grey)` is a vector whose three parts are all `grey`, and one
   vector times another multiplies part by part.
-- The file's name is looked for in the directory `rhom` was started in,
+- The file's name is looked for in the directory `mira` was started in,
   hence the `cd`. A file that is not there is an error that says so.
 
 `load_image` also reads Radiance `.hdr` files, whose colours are amounts
@@ -466,7 +466,7 @@ of light and may be far above 1.
 4. Add a second, smaller sun, or a moon. `max(a, b)` of two coverages is
    the coverage of both.
 5. At the prompt, try `,apropos step` and `,doc smoothstep`.
-6. In `sunset2.rhom`, make the sky darker as the sun goes down: `sky`
+6. In `sunset2.mira`, make the sky darker as the sun goes down: `sky`
    needs the sun's height too.
 7. Show `night.png` in a window instead of saving it, at twice its size:
    `screen.show(img, scale: 2)`.

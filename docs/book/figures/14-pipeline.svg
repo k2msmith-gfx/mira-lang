@@ -60,6 +60,6 @@
   <text x="364" y="237" text-anchor="middle">Uniforms: a matrix, a colour, the time</text>
   <line x1="290" y1="212" x2="230" y2="182" stroke="#22272e" stroke-width="1.5" marker-end="url(#arrow)"/>
   <line x1="440" y1="212" x2="500" y2="182" stroke="#22272e" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="364" y="274" text-anchor="middle" font-size="12" fill="#8a8f98">set by your Rhom code for each picture, and read by both shaders</text>
+  <text x="364" y="274" text-anchor="middle" font-size="12" fill="#8a8f98">set by your Mira code for each picture, and read by both shaders</text>
   <text x="16" y="28" font-size="13" fill="#8a8f98">A pipeline is the two shaders made ready, with the shape of a vertex. One draw sends a mesh through it.</text>
 </svg>

@@ -7,18 +7,18 @@
   <rect width="720" height="290" fill="#fbfaf7"/>
 
   <rect x="20" y="105" width="130" height="60" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-  <text x="85" y="132" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">julia.rhom</text>
+  <text x="85" y="132" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">julia.mira</text>
   <text x="85" y="151" text-anchor="middle" fill="#8a8f98" font-size="12">what you wrote</text>
 
   <line x1="150" y1="135" x2="228" y2="135" stroke="#22272e" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="189" y="126" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="12">rhom build</text>
+  <text x="189" y="126" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="12">mira build</text>
 
   <rect x="230" y="75" width="170" height="120" rx="6" fill="#dbe8f6" stroke="#2f6fb5" stroke-width="1.5"/>
   <text x="315" y="100" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="bold">julia.wasm</text>
   <rect x="246" y="112" width="138" height="28" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
   <text x="315" y="131" text-anchor="middle" font-size="12">your functions</text>
   <rect x="246" y="150" width="138" height="28" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-  <text x="315" y="169" text-anchor="middle" font-size="12">Rhom's runtime</text>
+  <text x="315" y="169" text-anchor="middle" font-size="12">Mira's runtime</text>
 
   <text x="455" y="100" text-anchor="middle" font-weight="bold">asks for</text>
   <text x="455" y="124" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="12">fd_write</text>

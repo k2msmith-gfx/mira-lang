@@ -1,4 +1,4 @@
-//! The REPL protocol over TCP: `rhom --serve 127.0.0.1:4005`.
+//! The REPL protocol over TCP: `mira --serve 127.0.0.1:4005`.
 //!
 //! Each connection has two threads. The reader frames requests and answers
 //! `interrupt` and `ping` itself, at once; everything else goes in order to

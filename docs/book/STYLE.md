@@ -8,13 +8,13 @@ Notes for whoever adds to or repairs a chapter.
 - `docs/book/figures/NN-name.svg`: diagrams, drawn by hand as SVG.
 - `docs/book/images/NN-name.png`: pictures that the examples made.
 - `examples/book/NN-slug/`: every program the chapter shows, whole, so a
-  reader can run it: `rhom examples/book/03-functions/plot.rhom`.
+  reader can run it: `mira examples/book/03-functions/plot.mira`.
 - `docs/book/check.sh` runs every example that needs no window.
 
 ## Rules
 
 - The reader has programmed before, in Python, C, Java or the like. Do not
-  explain what a loop is; do say what Rhom does differently.
+  explain what a loop is; do say what Mira does differently.
 - No ray tracing and no path tracing, in text or examples: the students
   write those themselves. No ray-sphere intersection, no BVH.
 - Every listing is in a file under `examples/book` and has been run. Output
@@ -22,7 +22,7 @@ Notes for whoever adds to or repairs a chapter.
   `docs/design.md` describes some things that are not built (a range as a
   value, for one): if it has not run, it is not in the book.
 - Examples evolve: a chapter starts small and adds to the same program,
-  as `plot.rhom`, `plot2.rhom`, ... or steps of one file. Later chapters
+  as `plot.mira`, `plot2.mira`, ... or steps of one file. Later chapters
   pick up earlier programs by name.
 - An example that saves a picture saves it in the directory it is run from,
   under a plain name (`img.save("gradient.png")`). A copy goes in

@@ -15,20 +15,20 @@
 
   <g font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">
     <rect x="40" y="80" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="115" y="102">package.rhom</text>
+    <text x="115" y="102">package.mira</text>
     <rect x="40" y="140" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="115" y="162">poster.rhom</text>
+    <text x="115" y="162">poster.mira</text>
     <rect x="40" y="216" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="115" y="238">petals.rhom</text>
+    <text x="115" y="238">petals.mira</text>
 
     <rect x="530" y="80" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="605" y="102">package.rhom</text>
+    <text x="605" y="102">package.mira</text>
     <rect x="430" y="140" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="505" y="162">sketch.rhom</text>
+    <text x="505" y="162">sketch.mira</text>
     <rect x="530" y="190" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="605" y="212">shapes.rhom</text>
+    <text x="605" y="212">shapes.mira</text>
     <rect x="430" y="226" width="150" height="34" rx="6" fill="#ffffff" stroke="#22272e" stroke-width="1.5"/>
-    <text x="505" y="248">colour.rhom</text>
+    <text x="505" y="248">colour.mira</text>
   </g>
   <g font-size="12" fill="#8a8f98">
     <text x="196" y="162">module poster</text>
@@ -48,5 +48,5 @@
     <path d="M190,230 C300,230 330,243 428,243" marker-end="url(#arrow)"/>
     <line x1="560" y1="190" x2="540" y2="176" marker-end="url(#arrow)"/>
   </g>
-  <text x="360" y="290" text-anchor="middle" font-size="12" fill="#8a8f98">A solid arrow is an import. A file is a module; a directory with package.rhom is a package.</text>
+  <text x="360" y="290" text-anchor="middle" font-size="12" fill="#8a8f98">A solid arrow is an import. A file is a module; a directory with package.mira is a package.</text>
 </svg>

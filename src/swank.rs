@@ -1,13 +1,13 @@
-//! Swank, SLIME's protocol, over TCP: `rhom --swank 127.0.0.1:4005`.
+//! Swank, SLIME's protocol, over TCP: `mira --swank 127.0.0.1:4005`.
 //!
 //! An editor that drives an SBCL through Swank -- rayed (~/devel/rayed) --
-//! drives a Rhom image the same way: its debugger shows a break with its
+//! drives a Mira image the same way: its debugger shows a break with its
 //! frames, their locals and the restarts, its inspector opens a value, M-.
 //! finds a definition. The wire is SLIME's: six hexadecimal digits giving
 //! the length in UTF-8 octets, then one s-expression, both ways.
 //!
 //! ```text
-//! (:emacs-rex (rhom:eval "1 + 2" "main" "<repl>") "main" :repl-thread 7)
+//! (:emacs-rex (mira:eval "1 + 2" "main" "<repl>") "main" :repl-thread 7)
 //! (:return (:ok (:values ("3") :module "main")) 7)
 //! ```
 //!
@@ -19,11 +19,11 @@
 //! the frames' locals, an evaluation in a frame, a restart -- from inside
 //! the failed operation, until one lets it go on or give up.
 //!
-//! The PACKAGE of a request is a Rhom module. Swank's own calls are
-//! answered where Rhom has the same thing (the debugger, the inspector,
+//! The PACKAGE of a request is a Mira module. Swank's own calls are
+//! answered where Mira has the same thing (the debugger, the inspector,
 //! describe, find-definitions); what an editor builds from Lisp syntax
-//! has calls of Rhom's own: `rhom:eval`, `rhom:completions`,
-//! `rhom:signature`. A call Rhom does not know is answered `(:abort ...)`.
+//! has calls of Mira's own: `mira:eval`, `mira:completions`,
+//! `mira:signature`. A call Mira does not know is answered `(:abort ...)`.
 //!
 //! What a Swank client reads: keywords in either case; strings escape only
 //! `"` and `\`, so a newline goes as itself; thread ids are integers.
@@ -247,7 +247,7 @@ const MAIN_PATIENCE: std::time::Duration = std::time::Duration::from_secs(2);
 /// a window opens only on this thread, so a program an editor sends that
 /// opens one (gpu.open, a canvas) works. While a send keeps it busy -- a
 /// window's loop -- the next sends run on their worker, as alongside a
-/// program `rhom run` started, so a new definition reaches the loop.
+/// program `mira run` started, so a new definition reaches the loop.
 pub fn lend_main_thread() -> ! {
     let (tx, rx) = mpsc::channel::<MainJob>();
     *MAIN.lock().unwrap() = Some(tx);
@@ -696,7 +696,7 @@ fn answer(shared: &Shared, form: &Datum, module: &str, b: Option<&Break>) -> Res
     let inspect = |v: Value| shared.inspector.lock().unwrap_or_else(|e| e.into_inner()).open(v);
     match call.as_str() {
         "connection-info" => Ok(format!(
-            "(:pid {} :style :spawn :encoding (:coding-systems (\"utf-8-unix\")) :lisp-implementation (:type \"Rhom\" :name \"rhom\" :version {}) :package (:name \"main\" :prompt \"main\") :version {})",
+            "(:pid {} :style :spawn :encoding (:coding-systems (\"utf-8-unix\")) :lisp-implementation (:type \"Mira\" :name \"mira\" :version {}) :package (:name \"main\" :prompt \"main\") :version {})",
             std::process::id(),
             lq(env!("CARGO_PKG_VERSION")),
             lq(SWANK_VERSION)
@@ -704,7 +704,7 @@ fn answer(shared: &Shared, form: &Datum, module: &str, b: Option<&Break>) -> Res
         "swank-require" => Ok("nil".into()),
         "create-repl" => Ok("(\"main\" \"main\")".into()),
 
-        // (rhom:eval TEXT MODULE NAME): evaluate the forms of TEXT in
+        // (mira:eval TEXT MODULE NAME): evaluate the forms of TEXT in
         // MODULE (from NAME's file when MODULE is ""), as from a file called
         // NAME. Gives (:values (LAST) :module M), or (:error REPORT :module M)
         // for an error that did not stop in a break; gives up (an abort)
@@ -724,9 +724,9 @@ fn answer(shared: &Shared, form: &Datum, module: &str, b: Option<&Break>) -> Res
                 Some(d) => Ok(format!("(:error {} :module {})", lq(&image.render(&d)), lq(&module))),
             }
         }
-        // (rhom:module-for PATH): the module a file's sends are compiled in.
+        // (mira:module-for PATH): the module a file's sends are compiled in.
         "module-for" => Ok(lq(&image.module_for(std::path::Path::new(text(1))))),
-        // (rhom:stop-windows): before a program is run again, close the window
+        // (mira:stop-windows): before a program is run again, close the window
         // the last run left open. Its loop is told to end, as the close button
         // would: `gpu.stop()`, and SDL_EVENT_QUIT pushed to SDL's queue, which
         // every SDL loop reads (`sdl.push_quit`). The loop then closes its
@@ -749,9 +749,9 @@ fn answer(shared: &Shared, form: &Datum, module: &str, b: Option<&Break>) -> Res
             }
             Ok(lq(if MAIN_BUSY.load(Ordering::Acquire) { "running" } else { "stopped" }))
         }
-        // (rhom:fast) says whether the image compiles fast code, as under
-        // `-O`, without the locals the debugger shows; (rhom:fast t) and
-        // (rhom:fast nil) switch it, compiling again what is defined.
+        // (mira:fast) says whether the image compiles fast code, as under
+        // `-O`, without the locals the debugger shows; (mira:fast t) and
+        // (mira:fast nil) switch it, compiling again what is defined.
         "fast" => {
             match items.get(1) {
                 None => {}
@@ -881,7 +881,7 @@ fn answer(shared: &Shared, form: &Datum, module: &str, b: Option<&Break>) -> Res
             }
             Ok("nil".into())
         }
-        other => Err(format!("Rhom's Swank does not answer `{other}`")),
+        other => Err(format!("Mira's Swank does not answer `{other}`")),
     }
 }
 
@@ -956,11 +956,11 @@ mod tests {
         let addr = serve(Arc::new(image), "127.0.0.1:0").unwrap();
         let mut c = Client::connect(addr);
         let src = "fn count(n) {\n    var i = 0\n    while i < n { i = i + 1 }\n    i\n}\nfn spin() {\n    var k = 0\n    while true {\n        k = k + 1\n        count(3)\n    }\n}\nvar turns = 0\nfn tally() { turns = turns + 1 }";
-        let id = c.rex(&format!("(RHOM::EVAL {} \"main\" \"<s>\")", lq(src)), ":REPL-THREAD");
+        let id = c.rex(&format!("(MIRA::EVAL {} \"main\" \"<s>\")", lq(src)), ":REPL-THREAD");
         assert!(c.until_return(id).contains("(:values (\"tally\")"));
 
         // An interrupt stops the send in a break it can go on from.
-        let run = c.rex("(RHOM::EVAL \"spin()\" \"main\" \"<s>\")", ":REPL-THREAD");
+        let run = c.rex("(MIRA::EVAL \"spin()\" \"main\" \"<s>\")", ":REPL-THREAD");
         let interrupt = |c: &mut Client| {
             std::thread::sleep(Duration::from_millis(150));
             c.write("(:EMACS-INTERRUPT :REPL-THREAD)");
@@ -1001,7 +1001,7 @@ mod tests {
         assert_eq!(c.until_return(run), format!("(:return (:abort \"given up at the break\") {run})"));
 
         // input() asks in the editor's minibuffer, with the program's prompt.
-        let id = c.rex("(RHOM::EVAL \"let who = input(\\\"name? \\\")\n\\\"hi \\\" ++ who\" \"main\" \"<s>\")", ":REPL-THREAD");
+        let id = c.rex("(MIRA::EVAL \"let who = input(\\\"name? \\\")\n\\\"hi \\\" ++ who\" \"main\" \"<s>\")", ":REPL-THREAD");
         let asked = c.until("(:read-from-minibuffer ");
         assert!(asked.starts_with("(:read-from-minibuffer 1 ") && asked.ends_with(" \"name? \" \"\")"), "{asked}");
         let tag = asked.split(' ').nth(2).unwrap().to_string();
@@ -1041,27 +1041,27 @@ mod tests {
         // The secret comes first, as one frame that is no datum.
         c.write("not-a-real-secret");
         let info = c.ask("(SWANK:CONNECTION-INFO)");
-        assert!(info.contains(":version \"2.32\"") && info.contains(":type \"Rhom\""), "{info}");
+        assert!(info.contains(":version \"2.32\"") && info.contains(":type \"Mira\""), "{info}");
         assert_eq!(c.ask("(SWANK:SWANK-REQUIRE (COMMON-LISP:QUOTE (:SWANK-REPL)))"), "(:return (:ok nil) 2)");
         assert_eq!(c.ask("(SWANK-REPL:CREATE-REPL COMMON-LISP:NIL)"), "(:return (:ok (\"main\" \"main\")) 3)");
 
         // A send, its output streamed before its answer.
-        let id = c.rex("(RHOM:EVAL \"/// Circle area.\nfn area(r) {\n    let k = 3\n    k * r\n}\nprint(\\\"hi\\\")\narea(2)\" \"main\" \"shapes.rhom\")", ":REPL-THREAD");
+        let id = c.rex("(MIRA:EVAL \"/// Circle area.\nfn area(r) {\n    let k = 3\n    k * r\n}\nprint(\\\"hi\\\")\narea(2)\" \"main\" \"shapes.mira\")", ":REPL-THREAD");
         assert_eq!(c.until_return(id), format!("(:return (:ok (:values (\"6\") :module \"main\")) {id})"));
         assert!(c.seen.iter().any(|m| m == "(:write-string \"hi\n\" nil)"), "{:?}", c.seen);
         // A compile error does not break: its report comes back.
-        let id = c.rex("(RHOM:EVAL \"1 +* 2\" \"main\" \"<e>\")", ":REPL-THREAD");
+        let id = c.rex("(MIRA:EVAL \"1 +* 2\" \"main\" \"<e>\")", ":REPL-THREAD");
         let r = c.until_return(id);
         assert!(r.starts_with("(:return (:ok (:error \"") && r.contains("hint"), "{r}");
 
-        assert_eq!(c.ask("(RHOM:COMPLETIONS \"are\" \"main\")"), format!("(:return (:ok (\"area\")) {})", c.next));
-        assert_eq!(c.ask("(RHOM:SIGNATURE \"area\" \"main\")"), format!("(:return (:ok \"fn area(r)\") {})", c.next));
+        assert_eq!(c.ask("(MIRA:COMPLETIONS \"are\" \"main\")"), format!("(:return (:ok (\"area\")) {})", c.next));
+        assert_eq!(c.ask("(MIRA:SIGNATURE \"area\" \"main\")"), format!("(:return (:ok \"fn area(r)\") {})", c.next));
         let d = c.ask("(SWANK:DESCRIBE-SYMBOL \"area\")");
         assert!(d.contains("Circle area."), "{d}");
-        assert_eq!(c.ask("(SWANK:FROBNICATE)"), format!("(:return (:abort \"Rhom's Swank does not answer `frobnicate`\") {})", c.next));
+        assert_eq!(c.ask("(SWANK:FROBNICATE)"), format!("(:return (:abort \"Mira's Swank does not answer `frobnicate`\") {})", c.next));
 
         // The inspector.
-        c.ask("(RHOM:EVAL \"struct P { x: int, y: int }\nvar ps = [P(1, 2), P(3, 4)]\" \"main\" \"<e>\")");
+        c.ask("(MIRA:EVAL \"struct P { x: int, y: int }\nvar ps = [P(1, 2), P(3, 4)]\" \"main\" \"<e>\")");
         let page = c.ask("(SWANK:INIT-INSPECTOR \"ps\")");
         assert!(page.contains(":title \"array [P(1, 2), P(3, 4)]\"") && page.contains("(:value \"P(3, 4)\" 1)"), "{page}");
         // The content is (ITEMS LENGTH START END), the items a list of their own.
@@ -1072,10 +1072,10 @@ mod tests {
         assert!(page.contains(":title \"array"), "{page}");
 
         // A break: the debugger's questions answered from inside it, then a value to go on with.
-        let send = c.rex("(RHOM:EVAL \"area(\\\"x\\\") + 1\" \"main\" \"<e>\")", ":REPL-THREAD");
+        let send = c.rex("(MIRA:EVAL \"area(\\\"x\\\") + 1\" \"main\" \"<e>\")", ":REPL-THREAD");
         let debug = c.until("(:debug ");
         assert!(debug.starts_with("(:debug 1 1 (\"`*` is not defined for an int and a str"), "{debug}");
-        assert!(debug.contains("((\"RETURN\" ") && debug.contains("(\"*ABORT\" ") && debug.contains("(0 \"area  at shapes.rhom:4:") && debug.ends_with(&format!(" ({send}))")), "{debug}");
+        assert!(debug.contains("((\"RETURN\" ") && debug.contains("(\"*ABORT\" ") && debug.contains("(0 \"area  at shapes.mira:4:") && debug.ends_with(&format!(" ({send}))")), "{debug}");
         let id = c.rex("(SWANK:FRAME-LOCALS-AND-CATCH-TAGS 0)", "1");
         assert_eq!(c.until_return(id), format!("(:return (:ok (((:name \"r\" :id 0 :value \"\\\"x\\\"\") (:name \"k\" :id 1 :value \"3\")) nil)) {id})"));
         let id = c.rex("(SWANK:EVAL-STRING-IN-FRAME \"k + 1\" 0 \"main\" 1 200)", "1");
@@ -1083,11 +1083,11 @@ mod tests {
         let id = c.rex("(SWANK:FRAME-SOURCE-LOCATION 0)", "1");
         // Sent from a buffer with no file: the buffer, at the line and column.
         let place = c.until_return(id);
-        assert!(place.contains("(:location (:buffer \"shapes.rhom\") (:line 4 6) nil)"), "{place}");
+        assert!(place.contains("(:location (:buffer \"shapes.mira\") (:line 4 6) nil)"), "{place}");
         let id = c.rex("(SWANK:BACKTRACE 0 60)", "1");
         assert!(c.until_return(id).contains("(1 \"top level  at <e>:1:1\")"));
         // A question on a thread of its own answers while the break waits.
-        assert!(c.ask("(RHOM:SIGNATURE \"area\" \"main\")").contains("fn area(r)"));
+        assert!(c.ask("(MIRA:SIGNATURE \"area\" \"main\")").contains("fn area(r)"));
         let restart = c.rex("(SWANK:INVOKE-NTH-RESTART-FOR-EMACS 1 0)", "1");
         let question = c.until("(:read-from-minibuffer 1 ");
         let tag: i64 = question.split(' ').nth(2).unwrap().parse().unwrap();
@@ -1097,7 +1097,7 @@ mod tests {
         assert_eq!(c.until_return(send), format!("(:return (:ok (:values (\"31\") :module \"main\")) {send})"));
 
         // Giving up.
-        let send = c.rex("(RHOM:EVAL \"area(\\\"x\\\")\" \"main\" \"<e>\")", ":REPL-THREAD");
+        let send = c.rex("(MIRA:EVAL \"area(\\\"x\\\")\" \"main\" \"<e>\")", ":REPL-THREAD");
         c.until("(:debug ");
         let abort = c.rex("(SWANK:INVOKE-NTH-RESTART-FOR-EMACS 1 1)", "1");
         c.until("(:debug-return");
@@ -1105,9 +1105,9 @@ mod tests {
         assert_eq!(c.until_return(send), format!("(:return (:abort \"given up at the break\") {send})"));
 
         // Calling a frame again, as it is defined now.
-        let send = c.rex("(RHOM:EVAL \"fn twice(x) { area(x) * 2 }\ntwice(\\\"x\\\")\" \"main\" \"<e>\")", ":REPL-THREAD");
+        let send = c.rex("(MIRA:EVAL \"fn twice(x) { area(x) * 2 }\ntwice(\\\"x\\\")\" \"main\" \"<e>\")", ":REPL-THREAD");
         c.until("(:debug ");
-        c.ask("(RHOM:EVAL \"fn area(r) { 5 }\" \"main\" \"<e>\")");
+        c.ask("(MIRA:EVAL \"fn area(r) { 5 }\" \"main\" \"<e>\")");
         let again = c.rex("(SWANK:RESTART-FRAME 1)", "1");
         c.until("(:debug-return");
         assert_eq!(c.until_return(again), format!("(:return (:ok \"calling twice again\") {again})"));
@@ -1117,9 +1117,9 @@ mod tests {
     #[test]
     fn definitions_have_places_in_their_files() {
         let (_turn, image) = image();
-        let dir = std::env::temp_dir().join(format!("rhom-swank-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mira-swank-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("geo.rhom");
+        let file = dir.join("geo.mira");
         let src = "// shapes\n\npub fn gap(a, b) {\n    b - a\n}\n";
         std::fs::write(&file, src).unwrap();
         let image = Arc::new(image);
@@ -1127,7 +1127,7 @@ mod tests {
         let path = file.to_string_lossy().into_owned();
         let module = image.module_for(&file);
         assert_eq!(module, "geo");
-        let eval = Datum::List(vec![Datum::Symbol("RHOM:EVAL".into()), Datum::Str(src.into()), Datum::Str("".into()), Datum::Str(path.clone())]);
+        let eval = Datum::List(vec![Datum::Symbol("MIRA:EVAL".into()), Datum::Str(src.into()), Datum::Str("".into()), Datum::Str(path.clone())]);
         assert!(answer(&shared, &eval, "main", None).unwrap().contains(":module \"geo\""));
         let find = Datum::List(vec![Datum::Symbol("SWANK:FIND-DEFINITIONS-FOR-EMACS".into()), Datum::Str("geo.gap".into())]);
         let found = answer(&shared, &find, "main", None).unwrap();

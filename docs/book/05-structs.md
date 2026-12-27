@@ -14,7 +14,7 @@ struct Point { x: float, y: float }
 ```
 
 That declares a type `Point` with two fields. `Point(1, 2)` makes one,
-and `.x` reads a field. `points.rhom` runs this section.
+and `.x` reads a field. `points.mira` runs this section.
 
 ```
 var p = Point(1, 2)
@@ -70,7 +70,7 @@ like a method call anyway. Since `p` is a value, `moved` cannot change the
 caller's point. It gives back a new one.
 
 > **Coming from Python or Java:** there is no `self` and no `this`, and
-> nothing is inherited. Chapter 7 shows what Rhom has instead.
+> nothing is inherited. Chapter 7 shows what Mira has instead.
 
 ### Defaults and named fields
 
@@ -148,7 +148,7 @@ vec3(3.0, 4.0, 0.0) vec3(0.5, 0.5, 0.5) vec3(0.25, 0.25, 0.25)
 
 A vector is a value, like a struct. It holds 32-bit floats, as graphics
 cards want, which is why `normalize(a)` prints as `0.6` and not as
-`0.6000000238`: Rhom prints the shortest number that reads back the same.
+`0.6000000238`: Mira prints the shortest number that reads back the same.
 
 There are matrices too, `mat2`, `mat3` and `mat4`, and `quat` for
 rotations. They wait for chapter 14, where there is something to turn.
@@ -258,7 +258,7 @@ done to `c`.
 
 ## Lines and shapes
 
-`canvas2.rhom` adds lines. A line has a colour and a width, and passing
+`canvas2.mira` adds lines. A line has a colour and a width, and passing
 both to every call would be tiresome, so they go in a struct with
 defaults:
 
@@ -360,7 +360,7 @@ for corner in polygon(vec2(0, 0), 0.8, 5) {
 
 A sunflower packs its seeds by one rule: each new seed is a fixed angle
 round from the last, the golden angle, and a little further out.
-`canvas3.rhom` keeps each seed in a struct.
+`canvas3.mira` keeps each seed in a struct.
 
 ```
 struct Seed {

@@ -19,7 +19,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 
-/// Binary operators, by the code that generated code passes to `rhom_binary`.
+/// Binary operators, by the code that generated code passes to `mira_binary`.
 pub const BINARY_OPS: &[&str] = &["+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "++", "&", "|", "^", "<<", ">>", ">>>"];
 pub const UNARY_OPS: &[&str] = &["-", "!"];
 
@@ -293,7 +293,7 @@ pub fn frame_roots(mut record: *mut FrameRecord, mut f: impl FnMut(Value)) {
 /// The address of this thread's list head, for a function to link its record.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_frames() -> Value {
+pub extern "C" fn mira_frames() -> Value {
     Value { tag: NONE, bits: FRAMES.with(|f| f.as_ptr()) as u64 }
 }
 
@@ -323,7 +323,7 @@ impl LiveFrame {
 /// if it is, the error is forgotten.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_restart_wanted(record: u64) -> Value {
+pub extern "C" fn mira_restart_wanted(record: u64) -> Value {
     let wanted = RESTART.with(|r| r.get()) as u64 == record && record != 0;
     if wanted {
         RESTART.with(|r| r.set(std::ptr::null_mut()));
@@ -336,7 +336,7 @@ pub extern "C" fn rhom_restart_wanted(record: u64) -> Value {
 /// Call the function a name holds now, for `,restart`.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_again(global: u64, argc: u64, argv: *const Value) -> Value {
+pub extern "C" fn mira_again(global: u64, argc: u64, argv: *const Value) -> Value {
     let global = unsafe { &*(global as *const Global) };
     match global.get() {
         Some(f) if f.tag == FN => call(f, unsafe { args(argc, argv) }),
@@ -403,10 +403,10 @@ pub fn take_error() -> Raised {
 
 // Safe points and interrupts
 
-/// Non-zero asks every thread to call `rhom_safepoint` at its next safe
+/// Non-zero asks every thread to call `mira_safepoint` at its next safe
 /// point: a function entry or a loop back-edge. Bit 0 is an interrupt and
 /// bit 1 (`gc::COLLECT`) a collection.
-#[export_name = "rhom_safepoint_flag"]
+#[export_name = "mira_safepoint_flag"]
 pub static SAFEPOINT: AtomicU32 = AtomicU32::new(0);
 const INTERRUPT: u32 = 1;
 /// Some thread is stepping: see `step`. Bit 1 is `gc::COLLECT`.
@@ -569,7 +569,7 @@ pub fn stop_requested() -> Option<Value> {
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_safepoint() -> Value {
+pub extern "C" fn mira_safepoint() -> Value {
     gc::safepoint();
     let flags = SAFEPOINT.load(Ordering::Acquire);
     if flags & INTERRUPT != 0 && interrupted() {
@@ -778,7 +778,7 @@ pub fn no_unary(op: &str, kind: Kind) -> (String, Option<String>) {
 /// `op_at` is the operator's index in `BINARY_OPS` in the top 8 bits, over the packed position.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_binary(op_at: u64, a: Value, b: Value) -> Value {
+pub extern "C" fn mira_binary(op_at: u64, a: Value, b: Value) -> Value {
     let op = BINARY_OPS[(op_at >> 56) as usize];
     let undefined = || {
         let (msg, hint) = no_binary(op, Kind::of(a), Kind::of(b));
@@ -834,10 +834,10 @@ pub extern "C" fn rhom_binary(op_at: u64, a: Value, b: Value) -> Value {
     if let (INT, INT) = (a.tag, b.tag) {
         let (x, y) = (a.bits as i64, b.bits as i64);
         if matches!(op, "/" | "%") && y == 0 {
-            return rhom_division_by_zero(op_at);
+            return mira_division_by_zero(op_at);
         }
         if matches!(op, "<<" | ">>" | ">>>") && !(0..64).contains(&y) {
-            return rhom_bad_shift(y as u64, op_at);
+            return mira_bad_shift(y as u64, op_at);
         }
         return match op {
             "&" => Value::int(x & y),
@@ -846,9 +846,9 @@ pub extern "C" fn rhom_binary(op_at: u64, a: Value, b: Value) -> Value {
             "<<" => Value::int(x << y),
             ">>" => Value::int(x >> y),
             ">>>" => Value::int(((x as u64) >> y) as i64),
-            "+" => x.checked_add(y).map_or_else(|| rhom_int_overflow(x as u64, y as u64, op_at & ((1 << 56) - 1)), Value::int),
-            "-" => x.checked_sub(y).map_or_else(|| rhom_int_overflow(x as u64, y as u64, (1 << 56) | (op_at & ((1 << 56) - 1))), Value::int),
-            "*" => x.checked_mul(y).map_or_else(|| rhom_int_overflow(x as u64, y as u64, (2 << 56) | (op_at & ((1 << 56) - 1))), Value::int),
+            "+" => x.checked_add(y).map_or_else(|| mira_int_overflow(x as u64, y as u64, op_at & ((1 << 56) - 1)), Value::int),
+            "-" => x.checked_sub(y).map_or_else(|| mira_int_overflow(x as u64, y as u64, (1 << 56) | (op_at & ((1 << 56) - 1))), Value::int),
+            "*" => x.checked_mul(y).map_or_else(|| mira_int_overflow(x as u64, y as u64, (2 << 56) | (op_at & ((1 << 56) - 1))), Value::int),
             "/" => Value::int(x.wrapping_div(y)),
             "%" => Value::int(x.wrapping_rem(y)),
             "<" => Value::bool(x < y),
@@ -904,7 +904,7 @@ pub const BITWISE: [&str; 6] = ["&", "|", "^", "<<", ">>", ">>>"];
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_bad_shift(by: u64, at: u64) -> Value {
+pub extern "C" fn mira_bad_shift(by: u64, at: u64) -> Value {
     fail(
         format!("an int has 64 bits, so it can be shifted by 0 to 63 places, but this is {}", by as i64),
         at,
@@ -916,7 +916,7 @@ pub extern "C" fn rhom_bad_shift(by: u64, at: u64) -> Value {
 /// `op_at` says which: 0 for `+`, 1 for `-`, 2 for `*`, 3 for negating y.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_int_overflow(x: u64, y: u64, op_at: u64) -> Value {
+pub extern "C" fn mira_int_overflow(x: u64, y: u64, op_at: u64) -> Value {
     let (x, y) = (x as i64, y as i64);
     let sum = match op_at >> 56 {
         0 => format!("{x} + {y}"),
@@ -933,13 +933,13 @@ pub extern "C" fn rhom_int_overflow(x: u64, y: u64, op_at: u64) -> Value {
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_division_by_zero(at: u64) -> Value {
+pub extern "C" fn mira_division_by_zero(at: u64) -> Value {
     fail("an int cannot be divided by zero".into(), at, Some("check that the number on the right is not 0 before dividing"))
 }
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_unary(op_at: u64, v: Value) -> Value {
+pub extern "C" fn mira_unary(op_at: u64, v: Value) -> Value {
     let op = UNARY_OPS[(op_at >> 56) as usize];
     if v.tag == STRUCT {
         if let Some(result) = user_operator(op, &[v]) {
@@ -947,7 +947,7 @@ pub extern "C" fn rhom_unary(op_at: u64, v: Value) -> Value {
         }
     }
     match (op, v.tag) {
-        ("-", INT) => (v.bits as i64).checked_neg().map_or_else(|| rhom_int_overflow(0, v.bits, (3 << 56) | (op_at & ((1 << 56) - 1))), Value::int),
+        ("-", INT) => (v.bits as i64).checked_neg().map_or_else(|| mira_int_overflow(0, v.bits, (3 << 56) | (op_at & ((1 << 56) - 1))), Value::int),
         ("-", FLOAT) => Value::float(-f64::from_bits(v.bits)),
         ("-", VEC2..=MAT4) => graphics::negate(v),
         ("!", BOOL) => Value::bool(v.bits == 0),
@@ -962,7 +962,7 @@ pub extern "C" fn rhom_unary(op_at: u64, v: Value) -> Value {
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_global_set(global: *const Global, v: Value) -> Value {
+pub extern "C" fn mira_global_set(global: *const Global, v: Value) -> Value {
     unsafe { &*global }.set(v);
     Value::NONE
 }
@@ -971,7 +971,7 @@ pub extern "C" fn rhom_global_set(global: *const Global, v: Value) -> Value {
 /// An int given to a float is converted.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_global_assign(global: *const Global, v: Value, at: u64) -> Value {
+pub extern "C" fn mira_global_assign(global: *const Global, v: Value, at: u64) -> Value {
     let global = unsafe { &*global };
     let v = match global.declared() {
         Some(ty) if ty.fit_value(v).is_none() => return wrong_type(v, &format!("`{}`", global.name), ty.kind(), at),
@@ -985,7 +985,7 @@ pub extern "C" fn rhom_global_assign(global: *const Global, v: Value, at: u64) -
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_unbound(global: *const Global, at: u64) -> Value {
+pub extern "C" fn mira_unbound(global: *const Global, at: u64) -> Value {
     let name = unsafe { &*global }.name.clone();
     raise(Raised { msg: format!("`{name}` is not defined"), at, unbound: Some(name), ..Raised::default() })
 }
@@ -994,17 +994,17 @@ pub extern "C" fn rhom_unbound(global: *const Global, at: u64) -> Value {
 /// `f(x, y)` if there is one now, or else the function in x's field `f`.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub unsafe extern "C" fn rhom_method(global: *const Global, argc: u64, argv: *const Value, at: u64) -> Value {
+pub unsafe extern "C" fn mira_method(global: *const Global, argc: u64, argv: *const Value, at: u64) -> Value {
     let global = &*global;
     let args = std::slice::from_raw_parts(argv, argc as usize);
     if let Some(f) = global.get() {
-        return if f.tag == FN { call(f, args) } else { rhom_not_callable(f, at) };
+        return if f.tag == FN { call(f, args) } else { mira_not_callable(f, at) };
     }
     let x = args[0];
     if x.tag == STRUCT {
         if let Some(i) = x.as_struct().def.field(&global.name) {
             let f = x.fields()[i];
-            return if f.tag == FN { call(f, &args[1..]) } else { rhom_not_callable(f, at) };
+            return if f.tag == FN { call(f, &args[1..]) } else { mira_not_callable(f, at) };
         }
     }
     // `s.chars()` for `s.chars`: a part that is read, not called.
@@ -1012,12 +1012,12 @@ pub unsafe extern "C" fn rhom_method(global: *const Global, argc: u64, argv: *co
         let name = &global.name;
         return fail(format!("`{name}` is a part of {} that is read, not a function", Kind::of(x).a()), at, Some(&format!("write `.{name}` without the brackets")));
     }
-    rhom_unbound(global, at)
+    mira_unbound(global, at)
 }
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_not_callable(v: Value, at: u64) -> Value {
+pub extern "C" fn mira_not_callable(v: Value, at: u64) -> Value {
     let hint = match v.tag {
         NONE => "the name holds `none`; check where it was given its value",
         _ => "only a function can be followed by `(...)`; check the name before the bracket",
@@ -1040,14 +1040,14 @@ pub fn not_bool(kind: Kind) -> (String, &'static str) {
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_not_bool(v: Value, at: u64) -> Value {
+pub extern "C" fn mira_not_bool(v: Value, at: u64) -> Value {
     let (msg, hint) = not_bool(Kind::of(v));
     fail(msg, at, Some(hint))
 }
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_arity(closure: *const Closure, argc: u64, argv: *const Value) -> Value {
+pub extern "C" fn mira_arity(closure: *const Closure, argc: u64, argv: *const Value) -> Value {
     let c = unsafe { &*closure };
     // Fewer values than parameters: the rest may have defaults.
     let f = Value { tag: FN, bits: closure as u64 };
@@ -1070,21 +1070,21 @@ pub extern "C" fn rhom_arity(closure: *const Closure, argc: u64, argv: *const Va
 /// in the top 8 bits, over the packed position.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_expected(v: Value, what: *const String, want_at: u64) -> Value {
+pub extern "C" fn mira_expected(v: Value, what: *const String, want_at: u64) -> Value {
     wrong_type(v, unsafe { &*what }, Kind { tag: want_at >> 56, def: None, elem: None, maybe: false }, want_at & POSITION)
 }
 
 /// The same, where an array type was declared.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_expected_array(v: Value, what: *const String, ty: *const Ty, at: u64) -> Value {
+pub extern "C" fn mira_expected_array(v: Value, what: *const String, ty: *const Ty, at: u64) -> Value {
     wrong_type(v, unsafe { &*what }, unsafe { *ty }.kind(), at)
 }
 
 /// The same, where a struct was declared.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_expected_struct(v: Value, what: *const String, def: *const StructDef, at: u64) -> Value {
+pub extern "C" fn mira_expected_struct(v: Value, what: *const String, def: *const StructDef, at: u64) -> Value {
     if let Some(done) = bring_over(v, unsafe { &*def }, unsafe { &*what }, at) {
         return done;
     }
@@ -1119,7 +1119,7 @@ fn wrong_type(v: Value, what: &str, want: Kind, at: u64) -> Value {
 /// The same, where `Node?` was declared: a Node or none.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_expected_maybe(v: Value, what: *const String, def: *const StructDef, at: u64) -> Value {
+pub extern "C" fn mira_expected_maybe(v: Value, what: *const String, def: *const StructDef, at: u64) -> Value {
     if let Some(done) = bring_over(v, unsafe { &*def }, unsafe { &*what }, at) {
         return done;
     }
@@ -1129,7 +1129,7 @@ pub extern "C" fn rhom_expected_maybe(v: Value, what: *const String, def: *const
 /// A `Node?` that is none, where a `Node` is wanted: `what` names the place.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_was_none(what: *const String, def: *const StructDef, at: u64) -> Value {
+pub extern "C" fn mira_was_none(what: *const String, def: *const StructDef, at: u64) -> Value {
     let what = unsafe { &*what };
     let def = unsafe { &*def };
     let what = what.split_once('\n').map_or(what.as_str(), |(name, _)| name);
@@ -1142,7 +1142,7 @@ pub extern "C" fn rhom_was_none(what: *const String, def: *const StructDef, at: 
 /// Reading a field of a `Node?` that is none.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_none_field(name: *const String, def: *const StructDef, at: u64) -> Value {
+pub extern "C" fn mira_none_field(name: *const String, def: *const StructDef, at: u64) -> Value {
     let (name, def) = unsafe { (&*name, &*def) };
     let msg = format!("this is none, not {}, so it has no field `{name}`", Kind { tag: STRUCT, def: Some(def), elem: None, maybe: false }.a());
     let hint = format!("it is a `{}?`, which may be none; check it first, as in `if x != none {{ ... }}`", def.name);
@@ -1152,7 +1152,7 @@ pub extern "C" fn rhom_none_field(name: *const String, def: *const StructDef, at
 /// Whether a value is an instance of a struct, in `bits`.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_instance(v: Value, def: *const StructDef) -> Value {
+pub extern "C" fn mira_instance(v: Value, def: *const StructDef) -> Value {
     Value { tag: NONE, bits: (v.tag == STRUCT && unsafe { &*def }.admits(v.as_struct().def)) as u64 }
 }
 
@@ -1160,7 +1160,7 @@ pub extern "C" fn rhom_instance(v: Value, def: *const StructDef) -> Value {
 /// type: from `,return` at the break prompt, or from a user-defined operator.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_bad_substitute(v: Value, what: *const String, want: *const String) -> Value {
+pub extern "C" fn mira_bad_substitute(v: Value, what: *const String, want: *const String) -> Value {
     let (what, want) = unsafe { (&*what, &*want) };
     raise(Raised { msg: format!("{what} must be {want}, but it is {}", Kind::of(v).a()), fatal: true, ..Raised::default() })
 }
@@ -1218,21 +1218,21 @@ pub fn expected(what: &str, want: Kind, found: Kind) -> (String, Option<String>)
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_tuple(n: u64, items: *const Value) -> Value {
+pub extern "C" fn mira_tuple(n: u64, items: *const Value) -> Value {
     Value::tuple(unsafe { std::slice::from_raw_parts(items, n as usize) }.to_vec())
 }
 
 /// For patterns: `bits` is a pointer to the items if `v` is a tuple of `n`, or 0.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_tuple_items(v: Value, n: u64) -> Value {
+pub extern "C" fn mira_tuple_items(v: Value, n: u64) -> Value {
     let items = if v.tag == TUPLE && v.as_tuple().len() as u64 == n { v.as_tuple().as_ptr() as u64 } else { 0 };
     Value { tag: NONE, bits: items }
 }
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_no_match(v: Value, at: u64) -> Value {
+pub extern "C" fn mira_no_match(v: Value, at: u64) -> Value {
     raise(Raised {
         msg: format!("none of the patterns of this `match` fits the value {}", v.repr()),
         at,
@@ -1244,7 +1244,7 @@ pub extern "C" fn rhom_no_match(v: Value, at: u64) -> Value {
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_no_fit(v: Value, at: u64) -> Value {
+pub extern "C" fn mira_no_fit(v: Value, at: u64) -> Value {
     let hint = match v.tag {
         TUPLE => "the pattern and the tuple must have the same number of parts, and any literal in the pattern must be equal",
         _ => "the pattern on the left takes a tuple apart, so the right side must be a tuple",
@@ -1260,7 +1260,7 @@ pub extern "C" fn rhom_no_fit(v: Value, at: u64) -> Value {
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_closure(code: u64, arity: u64, name: *const String, ncaptures: u64, captures: *const Value, typed: u64, signature: u64) -> Value {
+pub extern "C" fn mira_closure(code: u64, arity: u64, name: *const String, ncaptures: u64, captures: *const Value, typed: u64, signature: u64) -> Value {
     let captures = unsafe { std::slice::from_raw_parts(captures, ncaptures as usize) }.to_vec();
     let closure = Closure::new(unsafe { crate::value::code_at(code) }, arity, name, typed as usize as *const (), signature);
     Value::closure(closure, captures)
@@ -1269,7 +1269,7 @@ pub extern "C" fn rhom_closure(code: u64, arity: u64, name: *const String, ncapt
 /// Move a captured `var` to the heap; `bits` is the pointer.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_box(v: Value) -> Value {
+pub extern "C" fn mira_box(v: Value) -> Value {
     Value::boxed(v)
 }
 
@@ -1378,7 +1378,7 @@ pub fn stamps_from(floor: u64) {
 /// case with the same parameter types, and update the name's cell.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_define(case: *const Case, f: Value, defaults: *const Value) -> Value {
+pub extern "C" fn mira_define(case: *const Case, f: Value, defaults: *const Value) -> Value {
     let case: &'static Case = unsafe { &*case };
     let thunks = unsafe { std::slice::from_raw_parts(defaults, case.params.len()) }.to_vec();
     // A default is kept for as long as the image lives.
@@ -1631,7 +1631,7 @@ pub fn needs_values(def: &StructDef, missing: &[usize]) -> (String, String) {
 /// `Rect(1, w: 3)` where what `Rect` is will only be known when the code runs.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_make_named(f: Value, names: *const Vec<Option<String>>, argv: *const Value, at: u64) -> Value {
+pub extern "C" fn mira_make_named(f: Value, names: *const Vec<Option<String>>, argv: *const Value, at: u64) -> Value {
     let names = unsafe { &*names };
     let args = unsafe { std::slice::from_raw_parts(argv, names.len()) };
     if let Some(def) = struct_def(f) {
@@ -1642,7 +1642,7 @@ pub extern "C" fn rhom_make_named(f: Value, names: *const Vec<Option<String>>, a
     }
     if names.iter().all(|n| n.is_none()) {
         // No names after all: an ordinary call.
-        return if f.tag == FN { call(f, args) } else { rhom_not_callable(f, at) };
+        return if f.tag == FN { call(f, args) } else { mira_not_callable(f, at) };
     }
     let (msg, hint) = match f.tag {
         FN => (format!("{} does not take named values", if f.as_closure().name.is_null() { "this function".to_string() } else { format!("`{}`", unsafe { &*f.as_closure().name }) }), "names are for a struct, and for a function that has one definition and a fixed number of parameters; give the values in order, without names"),
@@ -1654,7 +1654,7 @@ pub extern "C" fn rhom_make_named(f: Value, names: *const Vec<Option<String>>, a
 /// The value of the default of a field, for the compiler's own construction of a struct.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_default(def: *const StructDef, index: u64) -> Value {
+pub extern "C" fn mira_default(def: *const StructDef, index: u64) -> Value {
     let def: &'static StructDef = unsafe { &*def };
     match def.default_value(index as usize) {
         Some(v) => v,
@@ -1673,7 +1673,7 @@ pub fn struct_def(v: Value) -> Option<&'static StructDef> {
 /// A `struct` definition has run: its name now holds the function that makes one.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_define_struct(def: *const StructDef, global: *const Global, defaults: *const Value) -> Value {
+pub extern "C" fn mira_define_struct(def: *const StructDef, global: *const Global, defaults: *const Value) -> Value {
     let def: &'static StructDef = unsafe { &*def };
     let thunks = unsafe { std::slice::from_raw_parts(defaults, def.fields.len()) }.to_vec();
     // A default is kept for as long as the image lives.
@@ -1713,7 +1713,7 @@ pub fn error_def() -> &'static StructDef {
 /// The start of a `try`: errors go to it from now on. Returns how many there were before.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_try_begin() -> Value {
+pub extern "C" fn mira_try_begin() -> Value {
     let before = TRYING.get();
     TRYING.set(before + 1);
     Value { tag: NONE, bits: before as u64 }
@@ -1722,7 +1722,7 @@ pub extern "C" fn rhom_try_begin() -> Value {
 /// The end of a `try`, or a `return` or `break` out of one.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_try_end(before: u64) -> Value {
+pub extern "C" fn mira_try_end(before: u64) -> Value {
     TRYING.set(before as u32);
     Value::NONE
 }
@@ -1731,7 +1731,7 @@ pub extern "C" fn rhom_try_end(before: u64) -> Value {
 /// caught: it goes on to stop the program.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_try_caught(before: u64) -> Value {
+pub extern "C" fn mira_try_caught(before: u64) -> Value {
     TRYING.set(before as u32);
     let error = take_error();
     if error.interrupted {
@@ -1792,7 +1792,7 @@ unsafe extern "C" fn builtin_assert(_: *const Closure, argc: u64, argv: *const V
 /// A kind of an enum with no fields: its name holds its one value.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_define_unit(def: *const StructDef, global: *const Global) -> Value {
+pub extern "C" fn mira_define_unit(def: *const StructDef, global: *const Global) -> Value {
     let def: &'static StructDef = unsafe { &*def };
     unsafe { &*global }.set(Value::structure(def, Vec::new()));
     Value::NONE
@@ -1801,7 +1801,7 @@ pub extern "C" fn rhom_define_unit(def: *const StructDef, global: *const Global)
 /// An enum's name: a type, which makes no value itself.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_define_enum(def: *const StructDef, global: *const Global) -> Value {
+pub extern "C" fn mira_define_enum(def: *const StructDef, global: *const Global) -> Value {
     let def: &'static StructDef = unsafe { &*def };
     let inner = Value { tag: NONE, bits: def as *const StructDef as u64 };
     unsafe { &*global }.set(Value::function(no_value_of_enum, VARIADIC, Some(&def.name), vec![inner]));
@@ -1829,7 +1829,7 @@ pub fn enum_made(def: &StructDef) -> (String, String) {
 /// A struct from compiled code, which has put each field as the struct keeps it: see `Value::slot`.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_struct(def: *const StructDef, slots: *const Value) -> Value {
+pub extern "C" fn mira_struct(def: *const StructDef, slots: *const Value) -> Value {
     let def: &'static StructDef = unsafe { &*def };
     Value::from_slots(def, unsafe { std::slice::from_raw_parts(slots, def.fields.len()) }.to_vec())
 }
@@ -1837,7 +1837,7 @@ pub extern "C" fn rhom_struct(def: *const StructDef, slots: *const Value) -> Val
 /// Read a field of a value whose type is not known until now.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_field(v: Value, name: *const String, at: u64) -> Value {
+pub extern "C" fn mira_field(v: Value, name: *const String, at: u64) -> Value {
     let name = unsafe { &*name };
     if v.tag != STRUCT {
         let (msg, hint) = match graphics::field(v, name) {
@@ -1851,7 +1851,7 @@ pub extern "C" fn rhom_field(v: Value, name: *const String, at: u64) -> Value {
         Some(i) => v.fields()[i],
         // A field that only a newer definition has: the value brought over has it.
         None if v.as_struct().def.newer.get().is_some() && crate::migrate::latest(v.as_struct().def).field(name).is_some() => match crate::migrate::upgrade(v) {
-            Ok(new) => rhom_field(new, name, at),
+            Ok(new) => mira_field(new, name, at),
             Err(why) => {
                 let def = v.as_struct().def;
                 fail(format!("this `{}` was made before `{}` was defined again with the field `{name}`, and it cannot be brought over: {why}", def.name, def.name), at, Some("give the field a default, as in `field: int = 0`, or make the value again"))
@@ -1867,7 +1867,7 @@ pub extern "C" fn rhom_field(v: Value, name: *const String, at: u64) -> Value {
 /// A copy of a struct with one field changed. The compiler has checked the value.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_with(object: u64, index: u64, v: Value) -> Value {
+pub extern "C" fn mira_with(object: u64, index: u64, v: Value) -> Value {
     let object = Value { tag: STRUCT, bits: object };
     let def = object.as_struct().def;
     let mut slots = object.slots().to_vec();
@@ -1878,7 +1878,7 @@ pub extern "C" fn rhom_with(object: u64, index: u64, v: Value) -> Value {
 /// The same, for a value whose type is not known until now.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_with_named(object: Value, name: *const String, v: Value, at: u64) -> Value {
+pub extern "C" fn mira_with_named(object: Value, name: *const String, v: Value, at: u64) -> Value {
     let name = unsafe { &*name };
     if object.tag != STRUCT {
         let (msg, hint) = match graphics::with_field(object, name, v) {
@@ -1894,7 +1894,7 @@ pub extern "C" fn rhom_with_named(object: Value, name: *const String, v: Value, 
         return fail(msg, at, Some(&hint));
     };
     match field_value(def, i, v, at) {
-        Ok(v) => rhom_with(object.bits, i as u64, v),
+        Ok(v) => mira_with(object.bits, i as u64, v),
         Err(e) => e,
     }
 }
@@ -1941,13 +1941,13 @@ pub(crate) fn write_out(text: &str) {
 }
 
 // Strings in typed code. The compiler calls these where it knows the types,
-// so they skip `rhom_binary`'s search for the operator and the boxing of a
+// so they skip `mira_binary`'s search for the operator and the boxing of a
 // generic call. Each gives what the general path gives for the same values.
 
 /// `a ++ b` for two strs: the addresses of their objects.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub unsafe extern "C" fn rhom_str_concat(a: u64, b: u64) -> Value {
+pub unsafe extern "C" fn mira_str_concat(a: u64, b: u64) -> Value {
     let (a, b) = (Value { tag: STR, bits: a }.as_str(), Value { tag: STR, bits: b }.as_str());
     let mut joined = String::with_capacity(a.len() + b.len());
     joined.push_str(a);
@@ -1958,7 +1958,7 @@ pub unsafe extern "C" fn rhom_str_concat(a: u64, b: u64) -> Value {
 /// `str(n)` for an int.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_int_str(n: u64) -> Value {
+pub extern "C" fn mira_int_str(n: u64) -> Value {
     // The digits are written from the end of a buffer that holds the longest
     // int, -9223372036854775808, which is 20 bytes.
     let n = n as i64;
@@ -1984,7 +1984,7 @@ pub extern "C" fn rhom_int_str(n: u64) -> Value {
 /// `str(x)` for a float, given as its bits.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_float_str(bits: u64) -> Value {
+pub extern "C" fn mira_float_str(bits: u64) -> Value {
     Value::str(Value::float(f64::from_bits(bits)).display())
 }
 
@@ -2162,7 +2162,7 @@ pub fn builtins() -> Vec<Builtin> {
     // code as its one capture, so the built-ins themselves can trust argc.
     unsafe extern "C" fn checked(c: *const Closure, argc: u64, argv: *const Value) -> Value {
         if (*c).arity != VARIADIC && (*c).arity != argc {
-            return rhom_arity(c, argc, argv);
+            return mira_arity(c, argc, argv);
         }
         let code = crate::value::code_at((*(*c).captures).bits);
         code(c, argc, argv)

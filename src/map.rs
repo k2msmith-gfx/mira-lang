@@ -182,7 +182,7 @@ impl Value {
 /// `["a": 1, "b": 2]`. `types` is the map's type, which the compiler worked out.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_map(types: *const (Ty, Ty), n: u64, items: *const Value) -> Value {
+pub extern "C" fn mira_map(types: *const (Ty, Ty), n: u64, items: *const Value) -> Value {
     let types: &'static (Ty, Ty) = unsafe { &*types };
     let items = if n == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(items, 2 * n as usize) } };
     let mut m = MapObj::new(types);
@@ -198,7 +198,7 @@ pub extern "C" fn rhom_map(types: *const (Ty, Ty), n: u64, items: *const Value) 
 /// Whether a value is a map of this type.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_is_map(v: Value, types: *const (Ty, Ty)) -> Value {
+pub extern "C" fn mira_is_map(v: Value, types: *const (Ty, Ty)) -> Value {
     Value { tag: NONE, bits: (v.tag == MAP && std::ptr::eq(v.as_map().types, types)) as u64 }
 }
 
@@ -226,13 +226,13 @@ pub fn set(m: Value, key: Value, v: Value) -> Value {
 /// For compiled code, which marks where it is before the call.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_map_get(m: u64, key: Value) -> Value {
+pub extern "C" fn mira_map_get(m: u64, key: Value) -> Value {
     get(Value { tag: MAP, bits: m }, key)
 }
 
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_map_set(m: u64, key: Value, v: Value) -> Value {
+pub extern "C" fn mira_map_set(m: u64, key: Value, v: Value) -> Value {
     set(Value { tag: MAP, bits: m }, key, v)
 }
 

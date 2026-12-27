@@ -40,22 +40,22 @@ use std::process::exit;
 use std::sync::Arc;
 
 const USAGE: &str = "\
-usage: rhom                         a prompt on an empty image
-       rhom FILE [ARGS...]          load a file and call main(); `args()` gives ARGS
-       rhom run [DIR] [-- ARGS...]  run the package in a directory (this one if none is given)
-       rhom build [FILE] [-o OUT]   build a file, or the package here, into a WebAssembly program
-       rhom build --native [FILE]   build it into a program for this machine instead
-       rhom new NAME                make a directory NAME with a package in it
-       rhom packages                list the packages that come with Rhom
-       rhom -e CODE                 evaluate and print
-       rhom [run FILE] --serve ADDR also serve the REPL protocol, e.g. on 127.0.0.1:4005
-       rhom [run FILE] --swank ADDR also serve Swank, SLIME's protocol, for an editor such as rayed
+usage: mira                         a prompt on an empty image
+       mira FILE [ARGS...]          load a file and call main(); `args()` gives ARGS
+       mira run [DIR] [-- ARGS...]  run the package in a directory (this one if none is given)
+       mira build [FILE] [-o OUT]   build a file, or the package here, into a WebAssembly program
+       mira build --native [FILE]   build it into a program for this machine instead
+       mira new NAME                make a directory NAME with a package in it
+       mira packages                list the packages that come with Mira
+       mira -e CODE                 evaluate and print
+       mira [run FILE] --serve ADDR also serve the REPL protocol, e.g. on 127.0.0.1:4005
+       mira [run FILE] --swank ADDR also serve Swank, SLIME's protocol, for an editor such as rayed
 options:
        --break   stop at the break prompt on an error, also when input is not a terminal
        -O        faster code, whose locals the break prompt cannot show";
 
 fn die(msg: impl std::fmt::Display) -> ! {
-    eprintln!("rhom: {msg}");
+    eprintln!("mira: {msg}");
     exit(1)
 }
 
@@ -64,7 +64,7 @@ fn usage() -> ! {
     exit(2)
 }
 
-/// `rhom new NAME`: a directory with a package file and a program that runs.
+/// `mira new NAME`: a directory with a package file and a program that runs.
 fn new_package(name: &str) -> Result<(), String> {
     let plain = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !name.starts_with(|c: char| c.is_ascii_digit());
     if !plain {
@@ -78,12 +78,12 @@ fn new_package(name: &str) -> Result<(), String> {
     std::fs::create_dir(dir).map_err(|e| format!("the directory {name} cannot be made: {e}"))?;
     write(
         package::FILE,
-        format!("// What this package is called, the file it starts with, and the packages it\n// needs. `rhom packages` lists the ones that come with Rhom; one of your\n// own is named by its directory, as in \"../shapes\".\npackage(\n    name: \"{name}\",\n    version: \"0.1.0\",\n    main: \"{name}.rhom\",\n    needs: [])\n"),
+        format!("// What this package is called, the file it starts with, and the packages it\n// needs. `mira packages` lists the ones that come with Mira; one of your\n// own is named by its directory, as in \"../shapes\".\npackage(\n    name: \"{name}\",\n    version: \"0.1.0\",\n    main: \"{name}.mira\",\n    needs: [])\n"),
     )?;
-    write(&format!("{name}.rhom"), format!("fn main() {{\n    print(\"hello from {name}\")\n}}\n"))
+    write(&format!("{name}.mira"), format!("fn main() {{\n    print(\"hello from {name}\")\n}}\n"))
 }
 
-/// `rhom build [--native] [FILE] [-o OUT]`: load the program in an image
+/// `mira build [--native] [FILE] [-o OUT]`: load the program in an image
 /// that keeps its code, then link that code with the runtime into one
 /// file: a wasm program, or with `--native` a program for this machine.
 fn build(args: Vec<String>) {
@@ -101,7 +101,7 @@ fn build(args: Vec<String>) {
     }
     let path = path.unwrap_or_else(|| {
         if !std::path::Path::new(package::FILE).is_file() {
-            die(format!("there is no {} in this directory; give a file to build, as in `rhom build scene.rhom`", package::FILE));
+            die(format!("there is no {} in this directory; give a file to build, as in `mira build scene.mira`", package::FILE));
         }
         ".".to_string()
     });
@@ -121,11 +121,11 @@ fn build(args: Vec<String>) {
     });
     // A program named as its package's directory would be written over the directory.
     if target == aot::For::Native && std::path::Path::new(&out).is_dir() {
-        die(format!("the program would be called `{out}`, which is a directory here; name it with `-o`, as in `rhom build --native -o {out}-app`"));
+        die(format!("the program would be called `{out}`, which is a directory here; name it with `-o`, as in `mira build --native -o {out}-app`"));
     }
     let built = image.built(&module).unwrap_or_else(|e| die(e));
     if built.snapshot.main.is_none() {
-        eprintln!("rhom: note: the program has no `main`, so the built program only runs what is outside its functions");
+        eprintln!("mira: note: the program has no `main`, so the built program only runs what is outside its functions");
     }
     if let Err(e) = link::build(&built, std::path::Path::new(&out)) {
         die(e);
@@ -152,7 +152,7 @@ fn main() {
         Some("new") => {
             let name = args.nth(1).unwrap_or_else(|| usage());
             match new_package(&name) {
-                Ok(()) => return println!("made the package `{name}`: run it with `rhom run {name}`"),
+                Ok(()) => return println!("made the package `{name}`: run it with `mira run {name}`"),
                 Err(e) => die(e),
             }
         }
@@ -160,7 +160,7 @@ fn main() {
         Some("build") => return build(args.skip(1).collect()),
         _ => {}
     }
-    // `rhom run app.rhom` is the same as `rhom app.rhom`; `rhom run` alone runs the package here.
+    // `mira run app.mira` is the same as `mira app.mira`; `mira run` alone runs the package here.
     let run = args.next_if(|a| a == "run").is_some();
     let mut program_args = Vec::new();
     while let Some(arg) = args.next() {
@@ -184,7 +184,7 @@ fn main() {
     io::set_args(program_args);
     if run && file.is_none() {
         if !std::path::Path::new(package::FILE).is_file() {
-            die(format!("there is no {} in this directory; give a file to run, as in `rhom run scene.rhom`, or make a package with `rhom new NAME`", package::FILE));
+            die(format!("there is no {} in this directory; give a file to run, as in `mira run scene.mira`, or make a package with `mira new NAME`", package::FILE));
         }
         file = Some(".".to_string());
     }
@@ -192,14 +192,14 @@ fn main() {
     let image = Arc::new(Image::with(locals).unwrap_or_else(|e| die(e)));
     if let Some(addr) = &addr {
         match serve::serve(image.clone(), addr) {
-            Ok(bound) => eprintln!("rhom: serving on {bound}"),
+            Ok(bound) => eprintln!("mira: serving on {bound}"),
             Err(e) => die(format!("--serve {addr}: {e}")),
         }
     }
     if let Some(addr) = &swank_addr {
         match swank::serve(image.clone(), addr) {
-            // An editor that starts Rhom reads this line to learn the port.
-            Ok(bound) => eprintln!("rhom: swank on {bound}"),
+            // An editor that starts Mira reads this line to learn the port.
+            Ok(bound) => eprintln!("mira: swank on {bound}"),
             Err(e) => die(format!("--swank {addr}: {e}")),
         }
     }

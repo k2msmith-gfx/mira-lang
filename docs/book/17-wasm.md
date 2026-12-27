@@ -1,7 +1,7 @@
 # 17. A program for the browser
 
-Every program so far has needed `rhom` to run it. This chapter makes one
-that does not: `rhom build` compiles a program ahead of time into a
+Every program so far has needed `mira` to run it. This chapter makes one
+that does not: `mira build` compiles a program ahead of time into a
 WebAssembly file, which runs wherever there is something that runs
 WebAssembly. That includes every web browser.
 
@@ -17,7 +17,7 @@ times are from an Apple M4 Pro.
 
 ## The program
 
-`julia.rhom` is chapter 7's Julia set with chapter 8's types, and it takes
+`julia.mira` is chapter 7's Julia set with chapter 8's types, and it takes
 its seed from the command line:
 
 ```
@@ -45,7 +45,7 @@ It reads its arguments, prints two lines and saves a picture. Run it the
 usual way first, so that you know what it should do:
 
 ```
-$ rhom julia.rhom
+$ mira julia.mira
 the Julia set of -0.8 + 0.156i in 67 ms
 5156 of 153600 pixels never leave
 ```
@@ -53,14 +53,14 @@ the Julia set of -0.8 + 0.156i in 67 ms
 ## Building it
 
 ```
-$ rhom build julia.rhom
+$ mira build julia.mira
 built julia.wasm (2543 KB): run it with `wasmtime --dir=. julia.wasm`
 ```
 
-`julia.wasm` is the whole program: your functions, compiled, and Rhom's
+`julia.wasm` is the whole program: your functions, compiled, and Mira's
 runtime (the collector, strings, arrays, images, the PNG writer). Nearly
 all of the 2.5 MB is the runtime, so a bigger program is hardly a bigger
-file. `rhom build -o NAME` gives the file another name, and `rhom build`
+file. `mira build -o NAME` gives the file another name, and `mira build`
 alone, in a package's directory, builds the package (chapter 10).
 
 `wasmtime` runs it:
@@ -83,19 +83,19 @@ $ wasmtime julia.wasm
 the Julia set of -0.8 + 0.156i in 88 ms
 5156 of 153600 pixels never leave
 error: "julia.png" cannot be written: the program was given no directory to use
-  at julia.rhom:62:8
+  at julia.mira:62:8
   62 |     img.save("julia.png")
      |        ^
   hint: a built program sees only the directories it is given: run it as `wasmtime --dir=. program.wasm` to give it the one it is run from
   backtrace:
-    [0] main  at julia.rhom:62:8
+    [0] main  at julia.mira:62:8
 ```
 
-An error in a built program is reported as `rhom` reports it, with the
+An error in a built program is reported as `mira` reports it, with the
 place, the line and the hint, and the program ends with status 1.
 
 > **Coming from C:** there is no `julia.o` and no link step of your own.
-> `rhom build` compiles, links the runtime and writes the finished file.
+> `mira build` compiles, links the runtime and writes the finished file.
 
 ## What a built program asks for
 
@@ -105,12 +105,12 @@ starts, with names such as `fd_write`, `clock_time_get` and `path_open`.
 The list is a standard, WASI, and `wasmtime` is a program that provides
 it.
 
-![julia.rhom is built into julia.wasm, which asks for functions that either wasmtime or a web page provides](figures/17-hosts.svg)
+![julia.mira is built into julia.wasm, which asks for functions that either wasmtime or a web page provides](figures/17-hosts.svg)
 
 A browser runs WebAssembly and provides nothing. So a page that runs
 `julia.wasm` must hand it the twenty functions itself, written in
 JavaScript. That is `wasi.js`, about 200 lines, and it is the same for
-every Rhom program. Two of its functions show what the rest are like.
+every Mira program. Two of its functions show what the rest are like.
 What the program prints arrives as pieces of its memory:
 
 ```
@@ -191,14 +191,14 @@ one will do. Python has one built in:
 
 ```
 $ cd examples/book/17-wasm
-$ rhom build julia.rhom
+$ mira build julia.mira
 built julia.wasm (2543 KB): run it with `wasmtime --dir=. julia.wasm`
 $ python3 -m http.server 8000
 ```
 
 Open `http://localhost:8000`. The page runs the program once as it loads:
 two lines of output, and the picture at the top of this chapter. In Chrome
-the set takes 90 ms, against 67 ms in `rhom` and 88 ms in `wasmtime`.
+the set takes 90 ms, against 67 ms in `mira` and 88 ms in `wasmtime`.
 
 Then test it as you would test any program, through its inputs:
 
@@ -208,12 +208,12 @@ Then test it as you would test any program, through its inputs:
 
   ```
   error: julia needs two numbers, the two parts of the seed, but it was given 1
-    at julia.rhom:50:9
+    at julia.mira:50:9
     50 |         error("julia needs two numbers, the two parts of the seed, but it was given {len(words)}")
        |         ^
     backtrace:
-      [0] seed  at julia.rhom:50:9
-      [1] main  at julia.rhom:56:20
+      [0] seed  at julia.mira:50:9
+      [1] main  at julia.mira:56:20
   (the program ended with status 1)
   ```
 
@@ -231,8 +231,8 @@ The program could not run: TypeError: Failed to execute 'compile' on 'WebAssembl
 For anything stranger, look at the browser's console (in Chrome: View,
 Developer, JavaScript Console).
 
-The loop for changing the program is: edit `julia.rhom`, `rhom build
-julia.rhom`, reload the page. If the reload shows the old program, the
+The loop for changing the program is: edit `julia.mira`, `mira build
+julia.mira`, reload the page. If the reload shows the old program, the
 browser has kept the old file: reload with Shift held down.
 
 > **Coming from JavaScript:** the program runs on the page's own thread
@@ -242,9 +242,9 @@ browser has kept the old file: reload with Shift held down.
 
 ## What runs when you build
 
-`rhom build` does not only read your file. It loads it, as `rhom` does,
+`mira build` does not only read your file. It loads it, as `mira` does,
 because macros (chapter 15) are code that must run to compile the rest.
-So the lines outside any function run during the build. `loading.rhom`
+So the lines outside any function run during the build. `loading.mira`
 shows it:
 
 ```
@@ -257,7 +257,7 @@ fn main() {
 ```
 
 ```
-$ rhom build loading.rhom
+$ mira build loading.mira
 loading: making the table
 built loading.wasm (2509 KB): run it with `wasmtime --dir=. loading.wasm`
 $ wasmtime loading.wasm
@@ -279,20 +279,20 @@ machine. Three things are missing, and each says so:
   can be defined again while it runs. `doc`, `signature`, `apropos` and
   `expand`, which ask the image, are errors.
 - **Threads.** There is one. `parallel_for` and `pmap` work, one piece
-  after another; `spawn` is an error. `threads.rhom` meets it:
+  after another; `spawn` is an error. `threads.mira` meets it:
 
   ```
-  $ rhom build threads.rhom
+  $ mira build threads.mira
   built threads.wasm (2508 KB): run it with `wasmtime --dir=. threads.wasm`
   $ wasmtime threads.wasm
   [1, 4, 9, 16]
   error: `spawn` needs another thread, and a program built for wasm has only one
-    at threads.rhom:9:18
+    at threads.mira:9:18
     9 |     let worker = spawn(fn() { 6 * 7 })
       |                  ^
-    hint: `parallel_for` and `pmap` work there, one piece of work after another; a program built with `rhom build --native` has threads
+    hint: `parallel_for` and `pmap` work there, one piece of work after another; a program built with `mira build --native` has threads
     backtrace:
-      [0] main  at threads.rhom:9:18
+      [0] main  at threads.mira:9:18
   ```
 
 - **C.** A program with an `extern fn` does not build, which rules out
@@ -307,15 +307,15 @@ own machine, where the threads and the C come back.
 
 ## Try it
 
-1. **Your own colours.** Change `palette` in `julia.rhom`, build, and
-   reload. Then break `julia.rhom` on purpose with a name that is not
+1. **Your own colours.** Change `palette` in `julia.mira`, build, and
+   reload. Then break `julia.mira` on purpose with a name that is not
    defined inside `draw`. When do you find out, and where is it shown?
 2. **A second number.** Let a third word on the command line be the limit
    of turns, 300 if it is left out. Add a box for it to the page.
 3. **Two pictures.** Have the program also save `mandelbrot.png`. The page
    needs no change. Why not?
 4. **A file going in.** `run` takes `files`, a map from a name to text or
-   bytes. Copy chapter 4's `words.rhom` and `speech.txt` here, and make a
+   bytes. Copy chapter 4's `words.mira` and `speech.txt` here, and make a
    page that fetches the text, hands it over as `speech.txt` and shows the
    count. Then add a box to type the text in.
 5. **A page that stays awake.** Raise the picture to 1920 by 1280 and the

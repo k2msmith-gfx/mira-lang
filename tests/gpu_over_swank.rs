@@ -1,10 +1,10 @@
-//! An editor's send that opens a window works: `rhom --swank` lends its
+//! An editor's send that opens a window works: `mira --swank` lends its
 //! main thread to the sends, and on macOS a window opens only there. This
-//! runs the built `rhom`, as rayed does, since a test thread is not a main
+//! runs the built `mira`, as rayed does, since a test thread is not a main
 //! thread. It opens the cube example's window for a few frames.
 //!
 //! Skipped where there is no display (Linux without one), or when
-//! RHOM_NO_WINDOWS is set.
+//! MIRA_NO_WINDOWS is set.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 fn no_display() -> bool {
-    std::env::var_os("RHOM_NO_WINDOWS").is_some()
+    std::env::var_os("MIRA_NO_WINDOWS").is_some()
         || (cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none())
 }
 
@@ -31,14 +31,14 @@ impl Client {
     }
     fn message(&mut self) -> String {
         let mut head = [0u8; 6];
-        self.0.read_exact(&mut head).expect("rhom answered nothing");
+        self.0.read_exact(&mut head).expect("mira answered nothing");
         let mut body = vec![0u8; usize::from_str_radix(std::str::from_utf8(&head).unwrap(), 16).unwrap()];
         self.0.read_exact(&mut body).unwrap();
         String::from_utf8(body).unwrap()
     }
     /// Evaluate CODE as from the file NAME, in MODULE ("" for the file's): its answer.
     fn eval(&mut self, code: &str, module: &str, name: &str, id: i64) -> String {
-        self.send(&format!("(:emacs-rex (RHOM::EVAL {} {} {}) \"main\" :REPL-THREAD {id})", lq(code), lq(module), lq(name)));
+        self.send(&format!("(:emacs-rex (MIRA::EVAL {} {} {}) \"main\" :REPL-THREAD {id})", lq(code), lq(module), lq(name)));
         let mut said = Vec::new();
         loop {
             let m = self.message();
@@ -60,7 +60,7 @@ fn a_gpu_example_sent_over_swank_opens_its_window() {
         return;
     }
     let root = env!("CARGO_MANIFEST_DIR");
-    let mut rhom = Command::new(env!("CARGO_BIN_EXE_rhom"))
+    let mut mira = Command::new(env!("CARGO_BIN_EXE_mira"))
         .args(["--swank", "127.0.0.1:0"])
         .current_dir(root)
         .stdin(Stdio::null())
@@ -69,13 +69,13 @@ fn a_gpu_example_sent_over_swank_opens_its_window() {
         .spawn()
         .unwrap();
     let mut line = String::new();
-    BufReader::new(rhom.stderr.take().unwrap()).read_line(&mut line).unwrap();
-    let addr = line.trim().strip_prefix("rhom: swank on ").unwrap_or_else(|| panic!("rhom said {line:?}")).to_string();
+    BufReader::new(mira.stderr.take().unwrap()).read_line(&mut line).unwrap();
+    let addr = line.trim().strip_prefix("mira: swank on ").unwrap_or_else(|| panic!("mira said {line:?}")).to_string();
     let stream = TcpStream::connect(&addr).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     let mut c = Client(stream);
 
-    let file = format!("{root}/examples/cube/cube.rhom");
+    let file = format!("{root}/examples/cube/cube.mira");
     let loaded = c.eval(&std::fs::read_to_string(&file).unwrap(), "", &file, 1);
     assert!(loaded.starts_with("(:return (:ok (:values (\"main\") :module \"cube\")) 1)"), "{loaded}");
     // `run` gives the number of frames drawn: 0 when the window did not open.
@@ -84,9 +84,9 @@ fn a_gpu_example_sent_over_swank_opens_its_window() {
 
     // A run that goes on until its window is closed is stopped, as rayed's Run
     // does before it runs the file again: the loop ends, and closes the window.
-    c.send("(:emacs-rex (RHOM::EVAL \"run()\" \"cube\" \"<test>\") \"main\" :REPL-THREAD 3)");
+    c.send("(:emacs-rex (MIRA::EVAL \"run()\" \"cube\" \"<test>\") \"main\" :REPL-THREAD 3)");
     std::thread::sleep(Duration::from_millis(1500));
-    c.send("(:emacs-rex (RHOM::STOP-WINDOWS) \"main\" T 4)");
+    c.send("(:emacs-rex (MIRA::STOP-WINDOWS) \"main\" T 4)");
     let mut answers = Vec::new();
     while answers.len() < 2 {
         let m = c.message();
@@ -98,17 +98,17 @@ fn a_gpu_example_sent_over_swank_opens_its_window() {
     assert!(answers[0].starts_with("(:return (:ok (:values (\"") && answers[0].ends_with(" 3)"), "the run ended: {answers:?}");
     assert_eq!(answers[1], "(:return (:ok \"stopped\") 4)");
     // Nothing runs there now.
-    c.send("(:emacs-rex (RHOM::STOP-WINDOWS) \"main\" T 5)");
+    c.send("(:emacs-rex (MIRA::STOP-WINDOWS) \"main\" T 5)");
     assert_eq!(c.message(), "(:return (:ok \"none\") 5)");
 
     // A program with its own SDL loop is stopped too: it reads the quit
     // event pushed to SDL's queue, as it would its close button's.
-    let file = format!("{root}/examples/window.rhom");
+    let file = format!("{root}/examples/window.mira");
     let loaded = c.eval(&std::fs::read_to_string(&file).unwrap(), "", &file, 6);
     assert!(loaded.starts_with("(:return (:ok (:values (\"main\") :module \"window\")) 6)"), "{loaded}");
-    c.send("(:emacs-rex (RHOM::EVAL \"run()\" \"window\" \"<test>\") \"main\" :REPL-THREAD 7)");
+    c.send("(:emacs-rex (MIRA::EVAL \"run()\" \"window\" \"<test>\") \"main\" :REPL-THREAD 7)");
     std::thread::sleep(Duration::from_millis(1500));
-    c.send("(:emacs-rex (RHOM::STOP-WINDOWS) \"main\" T 8)");
+    c.send("(:emacs-rex (MIRA::STOP-WINDOWS) \"main\" T 8)");
     let mut answers = Vec::new();
     while answers.len() < 2 {
         let m = c.message();
@@ -119,6 +119,6 @@ fn a_gpu_example_sent_over_swank_opens_its_window() {
     answers.sort_by_key(|m| m.ends_with(" 8)"));
     assert!(answers[0].starts_with("(:return (:ok (:values (\"") && answers[0].ends_with(" 7)"), "the SDL loop ended: {answers:?}");
     assert_eq!(answers[1], "(:return (:ok \"stopped\") 8)");
-    rhom.kill().ok();
-    rhom.wait().ok();
+    mira.kill().ok();
+    mira.wait().ok();
 }

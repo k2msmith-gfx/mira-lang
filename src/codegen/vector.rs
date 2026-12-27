@@ -259,24 +259,24 @@ impl<'c, 'g> Codegen<'c, 'g> {
             }
             ("float", [_]) if numbers => return a_float(float(self, 0)?.into()),
             ("random", []) => {
-                let r = self.rt(crate::random::rhom_random as *const () as usize, &[])?;
+                let r = self.rt(crate::random::mira_random as *const () as usize, &[])?;
                 return a_float(self.b.build_bit_cast(self.bits(r)?, self.f64t, "random")?);
             }
             ("random", [Ty::Int, Ty::Int]) => {
                 self.mark(_pos)?;
-                let r = self.rt(crate::random::rhom_random_int as *const () as usize, &[args[0].v.into_int_value(), args[1].v.into_int_value()])?;
+                let r = self.rt(crate::random::mira_random_int as *const () as usize, &[args[0].v.into_int_value(), args[1].v.into_int_value()])?;
                 Some(TV { ty: Ty::Int, v: self.bits(self.check(r)?)?.into() })
             }
             ("int", [Ty::Int]) => Some(args[0]),
             // A str never changes, so `str` of one may give the same object.
             ("str", [Ty::Str]) => Some(args[0]),
             ("str", [Ty::Int]) => {
-                let text = self.rt(rt::rhom_int_str as *const () as usize, &[args[0].v.into_int_value()])?;
+                let text = self.rt(rt::mira_int_str as *const () as usize, &[args[0].v.into_int_value()])?;
                 Some(TV { ty: Ty::Str, v: self.bits(text)?.into() })
             }
             ("str", [Ty::Float]) => {
                 let bits = self.b.build_bit_cast(args[0].v, self.i64t, "bits")?.into_int_value();
-                let text = self.rt(rt::rhom_float_str as *const () as usize, &[bits])?;
+                let text = self.rt(rt::mira_float_str as *const () as usize, &[bits])?;
                 Some(TV { ty: Ty::Str, v: self.bits(text)?.into() })
             }
             ("abs", [Ty::Int]) => {
@@ -421,7 +421,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let types = crate::map::types_of(key, value);
         let array = self.values(&values)?;
         self.mark(pairs.first().map_or(Pos::default(), |p| p.0.pos))?;
-        let made = self.check(self.rt(crate::map::rhom_map as *const () as usize, &[self.addr(types), self.int(pairs.len() as u64), self.to_int(array)?])?)?;
+        let made = self.check(self.rt(crate::map::mira_map as *const () as usize, &[self.addr(types), self.int(pairs.len() as u64), self.to_int(array)?])?)?;
         Ok(TV { ty: Ty::Map(types), v: self.bits(made)?.into() })
     }
 
@@ -454,7 +454,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             // The run time looks at the values.
             None => self.int(0),
         };
-        let made = self.check(self.rt(gfx::rhom_array as *const () as usize, &[elem_addr, self.int(values.len() as u64), self.to_int(array)?])?)?;
+        let made = self.check(self.rt(gfx::mira_array as *const () as usize, &[elem_addr, self.int(values.len() as u64), self.to_int(array)?])?)?;
         Ok(match elem {
             Some(elem) => TV { ty: array_of(elem), v: self.bits(made)?.into() },
             None => any(made),
@@ -472,7 +472,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let [n_tag, n_bits] = self.words(self.boxed(*args.first().unwrap_or(&none))?)?;
         let [f_tag, f_bits] = self.words(self.boxed(*args.get(1).unwrap_or(&none))?)?;
         self.mark(pos)?;
-        let made = self.rt(gfx::rhom_array_filled as *const () as usize, &[self.addr(kept), self.int(args.len() as u64), n_tag, n_bits, f_tag, f_bits])?;
+        let made = self.rt(gfx::mira_array_filled as *const () as usize, &[self.addr(kept), self.int(args.len() as u64), n_tag, n_bits, f_tag, f_bits])?;
         Ok(TV { ty: array_of(elem), v: self.bits(self.check(made)?)?.into() })
     }
 
@@ -483,7 +483,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let outside = self.split(inside, "in_range", "out_of_range")?;
         let ok = self.here();
         self.at(outside);
-        self.rt(gfx::rhom_out_of_range as *const () as usize, &[i, len, self.loc_with(pos, what)])?;
+        self.rt(gfx::mira_out_of_range as *const () as usize, &[i, len, self.loc_with(pos, what)])?;
         self.ret_error()?;
         self.at(ok);
         Ok(())
@@ -552,13 +552,13 @@ impl<'c, 'g> Codegen<'c, 'g> {
             (Ty::Image, [x, y]) => {
                 let (x, y) = (self.index_value(*x, at[0].pos)?, self.index_value(*y, at[1].pos)?);
                 let out = self.alloca(self.vt(4), "pixel")?;
-                self.check(self.rt(gfx::rhom_pixel_get as *const () as usize, &[object.v.into_int_value(), x, y, self.to_int(out)?, self.loc(pos)])?)?;
+                self.check(self.rt(gfx::mira_pixel_get as *const () as usize, &[object.v.into_int_value(), x, y, self.to_int(out)?, self.loc(pos)])?)?;
                 Some(TV { ty: Ty::Vec(4), v: self.b.build_load(self.vt(4), out, "pixel")? })
             }
             (Ty::Map((_, value)), [k]) => {
                 let [tag, bits] = self.words(self.boxed(*k)?)?;
                 self.mark(pos)?;
-                let found = self.check(self.rt(crate::map::rhom_map_get as *const () as usize, &[object.v.into_int_value(), tag, bits])?)?;
+                let found = self.check(self.rt(crate::map::mira_map_get as *const () as usize, &[object.v.into_int_value(), tag, bits])?)?;
                 // A struct or none.
                 Some(match value {
                     Ty::Struct(def) | Ty::Maybe(def) => TV { ty: Ty::Maybe(def), v: self.bits(found)?.into() },
@@ -606,7 +606,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 };
                 let slot = self.alloca(self.vt(4), "pixel")?;
                 self.b.build_store(slot, rgba)?;
-                self.check(self.rt(gfx::rhom_pixel_set as *const () as usize, &[object.v.into_int_value(), x, y, self.to_int(slot)?, self.loc(pos)])?)?;
+                self.check(self.rt(gfx::mira_pixel_set as *const () as usize, &[object.v.into_int_value(), x, y, self.to_int(slot)?, self.loc(pos)])?)?;
                 Ok(true)
             }
             (Ty::Map(types), [k]) => {
@@ -615,7 +615,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let [v_tag, v_bits] = self.words(self.boxed(TV { ty: types.1, v })?)?;
                 let [k_tag, k_bits] = self.words(self.boxed(*k)?)?;
                 self.mark(pos)?;
-                self.check(self.rt(crate::map::rhom_map_set as *const () as usize, &[object.v.into_int_value(), k_tag, k_bits, v_tag, v_bits])?)?;
+                self.check(self.rt(crate::map::mira_map_set as *const () as usize, &[object.v.into_int_value(), k_tag, k_bits, v_tag, v_bits])?)?;
                 Ok(true)
             }
             // A vector is a value: the variable is given a copy with the part changed.
@@ -671,7 +671,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                         let stuck = self.split(moves, "ok", "zero_step")?;
                         let ok = self.here();
                         self.at(stuck);
-                        self.rt(gfx::rhom_zero_step as *const () as usize, &[self.loc(e.pos)])?;
+                        self.rt(gfx::mira_zero_step as *const () as usize, &[self.loc(e.pos)])?;
                         self.ret_error()?;
                         self.at(ok);
                         by
@@ -692,10 +692,10 @@ impl<'c, 'g> Codegen<'c, 'g> {
                     Ty::Any | Ty::Or(_) | Ty::Map(_) | Ty::Str => {
                         // A str is gone through as an array of its characters.
                         let [tag, bits] = self.words(self.boxed(whole)?)?;
-                        let v = self.check(self.rt(gfx::rhom_for_start as *const () as usize, &[tag, bits, self.loc(iter.pos)])?)?;
+                        let v = self.check(self.rt(gfx::mira_for_start as *const () as usize, &[tag, bits, self.loc(iter.pos)])?)?;
                         self.root(any(v))?;
                         let [tag, bits] = self.words(v)?;
-                        let length = self.check(self.rt(gfx::rhom_for_length as *const () as usize, &[tag, bits, self.loc(iter.pos)])?)?;
+                        let length = self.check(self.rt(gfx::mira_for_length as *const () as usize, &[tag, bits, self.loc(iter.pos)])?)?;
                         (Over::Unknown(v), self.int(1), Some(self.bits(length)?), false)
                     }
                     other => {
@@ -732,7 +732,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             }
             Over::Unknown(v) => {
                 let [tag, bits] = self.words(v)?;
-                any(self.rt(gfx::rhom_for_item as *const () as usize, &[tag, bits, i])?)
+                any(self.rt(gfx::mira_for_item as *const () as usize, &[tag, bits, i])?)
             }
         };
         // The array may lose the item while the body still uses it.

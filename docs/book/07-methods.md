@@ -1,6 +1,6 @@
 # 7. Methods and operators
 
-Rhom has no classes. What it has in their place is one idea: a function may
+Mira has no classes. What it has in their place is one idea: a function may
 have several definitions, and a call takes the one that fits its arguments.
 Methods, operators for your own types and indexing with `[ ]` are all that
 one idea.
@@ -16,7 +16,7 @@ The programs are in `examples/book/07-methods`.
 
 Write `fn` with the same name more than once, with parameters that differ in
 number or in type, and you have one function with several definitions
-(`describe.rhom`):
+(`describe.mira`):
 
 ```
 fn describe(x) { "something" }
@@ -125,7 +125,7 @@ only. Several definitions and named arguments do not mix.
 
 In a language with classes, `a.overlap(b)` chooses its code from `a` alone,
 and what to do about `b` is your problem. Here every argument counts
-(`shapes.rhom`):
+(`shapes.mira`):
 
 ```
 enum Shape {
@@ -232,7 +232,7 @@ Complex(2.0, 4.0)
 A complex number is a pair of floats, `re` and `im`, written `re + im·i`,
 where `i * i` is -1. Adding two adds their parts. Multiplying follows from
 multiplying out the brackets. That is all the mathematics this chapter
-needs; `complex.rhom` has the rest:
+needs; `complex.mira` has the rest:
 
 ```
 struct Complex { re: float, im: float }
@@ -315,7 +315,7 @@ Two details in that output:
 
 - `a * 2` found `*(a: Complex, k: float)` although 2 is an int. An int
   given where a float is declared is converted. It is the only conversion
-  Rhom makes for you.
+  Mira makes for you.
 - The last line is `print(a)`, and it does not use your `str`. `print` and
   the prompt show a value in the form you could type back in,
   `Complex(1.0, 2.0)`. Text made with `"{a}"` or `str(a)` uses your
@@ -329,7 +329,7 @@ of your module that hides the built-in there.
 
 `g[x, y]` calls the function `[]`, and `g[x, y] = v` calls `[]=`. Define
 them for a struct and it can be indexed. Here is a grid of ints, kept row
-after row in one array (`grid.rhom`):
+after row in one array (`grid.mira`):
 
 ```
 struct Grid { width: int, height: int, cells: [int] }
@@ -375,7 +375,7 @@ The line in the middle is the formula as a mathematician writes it. That is
 what the operators were for.
 
 A grid of 64 by 24 counts is enough to see the set in a terminal. The rest
-of `grid.rhom`:
+of `grid.mira`:
 
 ```
 fn main() {
@@ -435,7 +435,7 @@ turns. Around it, each character says how quickly a cell left.
 For a real picture, each pixel needs the complex number it stands for. A
 `View` says which part of the plane the picture shows, by its centre and
 its width, and `point` is the function from a pixel to its number
-(`mandelbrot.rhom`):
+(`mandelbrot.mira`):
 
 ```
 /// The part of the complex plane that a picture shows.
@@ -515,7 +515,7 @@ it round: fix one `c` for the whole picture and let each pixel be the
 starting `z`. That is a Julia set, and every `c` has one.
 
 So `escape` gets a second definition, with the starting point as a
-parameter, and the old one becomes a call of it (`julia.rhom`):
+parameter, and the old one becomes a call of it (`julia.mira`):
 
 ```
 /// Turns of z = z * z + c until z is further than 8 from 0, starting from
@@ -618,18 +618,18 @@ sets are: a `c` well inside gives a blob, and one well outside gives dust.
 
 ## Try it
 
-1. Add `/` to `complex.rhom`. To divide by `b`, multiply by its conjugate
+1. Add `/` to `complex.mira`. To divide by `b`, multiply by its conjugate
    `Complex(b.re, -b.im)` and divide both parts by `b.re * b.re + b.im * b.im`.
    Check it: `(a * b) / b` should print as `a`.
 2. Give `Grid` a third case of `[]` that takes a `vec2` and reads the cell
    under it, so that `counts[vec2(3.7, 2.2)]` is `counts[3, 2]`. `int(x)`
    drops the part after the point.
-3. In `mandelbrot.rhom`, change the `View` to
+3. In `mandelbrot.mira`, change the `View` to
    `View(Complex(-0.7453, 0.1127), 0.01)` and the limit to 500. You are
    now 360 times closer in. What happens to the time, and why?
-4. Change the formula in `julia.rhom` to `z * z * z + c`. How many arms do
+4. Change the formula in `julia.mira` to `z * z * z + c`. How many arms do
    the pictures have now? You will want the seeds nearer to 0.
-5. Add a definition `fn overlap(a, b)` to `shapes.rhom` that reports an
+5. Add a definition `fn overlap(a, b)` to `shapes.mira` that reports an
    `error` naming the two values, and call `overlap(Circle(1), 5)`.
 
 Next: the same picture, fifty times faster, in

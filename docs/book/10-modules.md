@@ -1,6 +1,6 @@
 # 10. Modules and packages
 
-A program of any size is more than one file. In Rhom a file is a
+A program of any size is more than one file. In Mira a file is a
 **module**, and a directory of modules with a name is a **package**. In
 this chapter the canvas that has grown since chapter 5 becomes a package
 called `sketch`, and a second package, a program, uses it to draw a
@@ -16,10 +16,10 @@ You have already used one. In chapter 6 every program began like this:
 import canvas { Canvas, Pen, canvas, disc, line, save }
 ```
 
-`import canvas` loads the file `canvas.rhom` from the directory of the
-file that asks. The module's name is the file's name without `.rhom`. A
+`import canvas` loads the file `canvas.mira` from the directory of the
+file that asks. The module's name is the file's name without `.mira`. A
 file in a directory below has a dot in its name: `import scene.camera`
-loads `scene/camera.rhom`.
+loads `scene/camera.mira`.
 
 A module is loaded once, however many files import it. Loading runs its
 top-level forms in order, so its `let`s and `var`s have their values
@@ -54,7 +54,7 @@ Another module that reaches for a private name gets this:
 
 ```
 error: `paint` is private to the module `sketch`
-  at poster.rhom:15:11
+  at poster.mira:15:11
   15 |     sketch.paint(1)
      |           ^
   hint: to use it from other modules, write `pub` before its definition in `sketch`
@@ -85,7 +85,7 @@ silent win for the last one:
 
 ```
 error: `shade` is already imported from `sketch.colour`
-  at poster.rhom:10:16
+  at poster.mira:10:16
   10 | import other { shade }
      |                ^
   hint: import one of the two modules without the braces, and write its name before the dot
@@ -93,7 +93,7 @@ error: `shade` is already imported from `sketch.colour`
 
 > **Coming from Python:** there is no `from m import *`, and importing a
 > module does not run it as a script: `main` is called only in the file
-> you gave to `rhom`. **From C:** there are no headers. `pub` on the
+> you gave to `mira`. **From C:** there are no headers. `pub` on the
 > definition is the declaration.
 
 ## Modules at the prompt
@@ -103,7 +103,7 @@ changes it.
 
 ```
 $ cd examples/book/06-enums
-$ rhom
+$ mira
 main> import canvas as cv
 main> cv.polygon(vec2(0, 0), 1.0, 3)
 [vec2(0.0, 1.0), vec2(0.8660254, -0.5), vec2(-0.8660254, -0.5)]
@@ -127,23 +127,23 @@ this.
 
 ## A package
 
-`canvas.rhom` sat beside the programs that used it. That stops working
+`canvas.mira` sat beside the programs that used it. That stops working
 when programs in other directories want it. A package gives a set of
 modules a name that any program can ask for.
 
-A package is a directory with a file `package.rhom` in it:
+A package is a directory with a file `package.mira` in it:
 
 ```
 examples/book/10-modules/
     sketch/
-        package.rhom
-        sketch.rhom       the canvas: module sketch
-        shapes.rhom       Shape, draw, moved, scaled: module sketch.shapes
-        colour.rhom       named colours, hue, shade: module sketch.colour
+        package.mira
+        sketch.mira       the canvas: module sketch
+        shapes.mira       Shape, draw, moved, scaled: module sketch.shapes
+        colour.mira       named colours, hue, shade: module sketch.colour
     poster/
-        package.rhom
-        poster.rhom       the program
-        petals.rhom       a module of the program's own
+        package.mira
+        poster.mira       the program
+        petals.mira       a module of the program's own
 ```
 
 ```
@@ -152,7 +152,7 @@ examples/book/10-modules/
 package(
     name: "sketch",
     version: "0.1.0",
-    main: "sketch.rhom",
+    main: "sketch.mira",
     needs: [])
 ```
 
@@ -160,10 +160,10 @@ package(
 - `main` is the file that `import sketch` loads.
 - `needs` lists the packages this one uses.
 
-The file is Rhom syntax, so a mistake in it is reported as any other.
+The file is Mira syntax, so a mistake in it is reported as any other.
 
-The three modules of `sketch` are the code you know. `sketch.rhom` is
-chapter 6's `canvas.rhom`. `shapes.rhom` is the `Shape` enum with `draw`,
+The three modules of `sketch` are the code you know. `sketch.mira` is
+chapter 6's `canvas.mira`. `shapes.mira` is the `Shape` enum with `draw`,
 `count`, `moved` and `scaled`, each now `pub`, and it starts by importing
 its own package's main module:
 
@@ -171,7 +171,7 @@ its own package's main module:
 import sketch { Canvas, Pen, disc, line, outline, polygon }
 ```
 
-`colour.rhom` is new, and shows that values can be public too:
+`colour.mira` is new, and shows that values can be public too:
 
 ```
 pub let navy  = vec3(0.15, 0.20, 0.30)
@@ -194,31 +194,31 @@ pub fn hue(turns: float, rich: float = 0.7, light: float = 0.9) -> vec3 {
 
 ## A program that needs it
 
-The poster is a package too, and its `package.rhom` names what it needs:
+The poster is a package too, and its `package.mira` names what it needs:
 
 ```
 package(
     name: "poster",
     version: "0.1.0",
-    main: "poster.rhom",
+    main: "poster.mira",
     needs: ["../sketch"])
 ```
 
 A need with a `/` in it is the directory of a package of yours, from the
 directory of this file. A need without one is a package that comes with
-Rhom. `rhom packages` lists those: `gltf`, `gpu`, `math`, `screen`,
+Mira. `mira packages` lists those: `gltf`, `gpu`, `math`, `screen`,
 `sdl` and `wgpu`. Chapter 1 used `screen`, and chapters 13 and 14 use the
 others.
 
 ![The package poster needs the package sketch; its two modules import sketch's three](figures/10-packages.svg)
 
 The prompt knows about packages too. Started in a package's directory, or
-given one of its files with `,load`, it reads `package.rhom` and can
+given one of its files with `,load`, it reads `package.mira` and can
 import what the package needs:
 
 ```
 $ cd examples/book/10-modules/poster
-$ rhom
+$ mira
 main> import sketch.colour as colour
 main> colour.hue(0.25)
 vec3(0.585, 0.9, 0.27)
@@ -229,10 +229,10 @@ and the error says which line to add:
 
 ```
 error: there is no module `gpu`
-  at poster.rhom:9:1
+  at poster.mira:9:1
   9 | import gpu
     | ^
-  hint: `gpu` is a package that comes with Rhom: add "gpu" to `needs` in package.rhom
+  hint: `gpu` is a package that comes with Mira: add "gpu" to `needs` in package.mira
 ```
 
 Here is the program.
@@ -267,30 +267,30 @@ fn main() {
 Its four imports show every form:
 
 - `import sketch { ... }` is the package's main file.
-- `import sketch.shapes { ... }` is the file `shapes.rhom` in that
+- `import sketch.shapes { ... }` is the file `shapes.mira` in that
   package. The kinds of an enum are imported by name, like anything else.
 - `import sketch.colour as colour` gives a short qualifier.
 - `import petals { Flower }` is not a package: no package of that name is
-  needed, so it is the file `petals.rhom` beside this one.
+  needed, so it is the file `petals.mira` beside this one.
 
 `drawn` is a top-level `var`: state that belongs to the module and lasts
 as long as the program.
 
 ```
-$ rhom run examples/book/10-modules/poster
+$ mira run examples/book/10-modules/poster
 7 flowers
 ```
 
-`rhom run DIR` runs the package in a directory: it reads `package.rhom`,
-loads the main file and calls `main`. Inside the directory, `rhom run`
-alone does the same. `rhom new NAME` makes a directory with a package
+`mira run DIR` runs the package in a directory: it reads `package.mira`,
+loads the main file and calls `main`. Inside the directory, `mira run`
+alone does the same. `mira new NAME` makes a directory with a package
 file and a main file that runs, which is the quick way to start.
 
 ## Adding to a function from another module
 
 Look again at the loop. `c.draw(stem)` draws a `Shape`, and the next line
 gives `draw` a `Flower`, which `sketch` has never heard of. This is
-`petals.rhom`:
+`petals.mira`:
 
 ```
 import sketch { Canvas, around }
@@ -331,12 +331,12 @@ to it. From then on there is one `draw`, which does one thing for a
 One rule keeps this from becoming a mess: **the new case must have a
 parameter of a type that the module itself defines.** `petals` defines
 `Flower`, so it may say how a `Flower` is drawn. The first version of the
-poster had this `draw` in `poster.rhom`, which does not define `Flower`,
-and Rhom refused:
+poster had this `draw` in `poster.mira`, which does not define `Flower`,
+and Mira refused:
 
 ```
 error: `draw` is a function of the module `sketch.shapes`, and this definition would change what it does
-  at poster.rhom:15:1
+  at poster.mira:15:1
   15 | fn draw(c: Canvas, f: Flower) {
      | ^
   hint: give your function another name. To make `draw` work for a struct of this module, give a parameter that struct's type
@@ -365,11 +365,11 @@ Some advice, since the language will let you do anything.
 
 ## Try it
 
-1. Add a module `sketch/text.rhom` with chapter 4's font and `write`,
+1. Add a module `sketch/text.mira` with chapter 4's font and `write`,
    drawing on a `Canvas`, and sign the poster.
-2. Make a package of your own with `rhom new garden`, give it
+2. Make a package of your own with `mira new garden`, give it
    `needs: ["../sketch"]`, and draw the wood of chapter 6 from it.
-3. In `petals.rhom`, add a `struct Bud` and its `draw`. Does `poster.rhom`
+3. In `petals.mira`, add a `struct Bud` and its `draw`. Does `poster.mira`
    need a new import to draw one?
 4. Take `pub` off `hue` and run the poster. Read the error, and put it
    back.

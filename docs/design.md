@@ -1,8 +1,8 @@
-# Rhom language design
+# Mira language design
 
 Dec 20, 2026 · @Kevin
 
-Rhom is a brace-syntax, expression-oriented functional language for graphics work. It is compiled to native code with LLVM, yet runs as a live image in which code can be redefined while the program runs. Source files end in .rhom. A first web search found no language or graphics tool named Rhom; the nearest name is Rhombus, a macro-extensible language built on Racket.
+Mira is a brace-syntax, expression-oriented functional language for graphics work. It is compiled to native code with LLVM, yet runs as a live image in which code can be redefined while the program runs. Source files end in .mira. The language was first called Rhom.
 
 ## Goals
 
@@ -10,7 +10,7 @@ Rhom is a brace-syntax, expression-oriented functional language for graphics wor
 | --- | --- |
 | Graphics out of the box | `vec2/3/4`, `mat2/3/4` and `quat` are built-in unboxed value types with GLSL-style maths and swizzles |
 | Compiled, but live like Lisp | Each top-level form is JIT-compiled; every global function is called through a replaceable cell |
-| A REPL like `scm` | `rhom` alone opens a prompt on the image: forms are compiled, run and printed, and an uncaught error opens a break REPL on the live frames |
+| A REPL like `scm` | `mira` alone opens a prompt on the image: forms are compiled, run and printed, and an uncaught error opens a break REPL on the live frames |
 | No Lisp paren syntax | Braces, infix operators, newline-terminated statements |
 | Structures and methods, no classes | `struct` plus functions that dispatch on argument types; `x.f(y)` is sugar for `f(x, y)` |
 | Dynamic typing, optional types for speed | Unannotated values are `any`; annotations are checked at the boundary and unboxed inside |
@@ -161,7 +161,7 @@ let total = grid |> fold(0.0, fn(a, b) { a + b })
 `str` is an immutable UTF-8 string. `char` is one Unicode code point, written between single quotes: `'a'`, `'\n'`.
 
 ```
-let name  = "rhom"
+let name  = "mira"
 let label = "frame {n}: {ms:.2} ms"          // interpolation with format
 let path  = dir ++ "/" ++ file               // concatenation
 let text  = """
@@ -187,8 +187,8 @@ let line  = parts.join(" ")
 ### Reading and writing
 
 - **Keyboard:** `input()` reads a line from standard input without its line break, and gives `none` at the end of the input; `input(prompt)` writes the prompt first, with no line break.
-- **Files:** `read_file(path)` gives a file's text as one str, `write_file(path, text)` replaces a file's contents and `append_file(path, text)` adds to the end. `lines(text)` splits text at `\n` or `\r\n`. A path is relative to the directory Rhom was started in, which the error for a missing file says.
-- **Command line:** `args()` is what follows the program's file, `rhom app.rhom a b`, or follows `--` with `rhom run`. `env(name)` is an environment variable, or `none`.
+- **Files:** `read_file(path)` gives a file's text as one str, `write_file(path, text)` replaces a file's contents and `append_file(path, text)` adds to the end. `lines(text)` splits text at `\n` or `\r\n`. A path is relative to the directory Mira was started in, which the error for a missing file says.
+- **Command line:** `args()` is what follows the program's file, `mira app.mira a b`, or follows `--` with `mira run`. `env(name)` is an environment variable, or `none`.
 
 ### Maps
 
@@ -273,10 +273,10 @@ let grey = (sky + ground).luminance()
 
 ## Modules and imports
 
-One source file is one module, named by its path: `render/camera.rhom` is the module `render.camera`. Names are private to their module unless marked `pub`.
+One source file is one module, named by its path: `render/camera.mira` is the module `render.camera`. Names are private to their module unless marked `pub`.
 
 ```
-// render/camera.rhom
+// render/camera.mira
 import std.image
 import scene.geometry as geo
 import scene.material { Material, blend }
@@ -291,7 +291,7 @@ let default_fov = 50.0                          // private module value
 ```
 
 ```
-// main.rhom
+// main.mira
 import render.camera { Camera }
 
 fn main() {
@@ -304,7 +304,7 @@ fn main() {
 - **Visibility:** `pub` exports a function, struct, value or `extern fn`. A struct field is as visible as its struct.
 - **Conflicts:** two imports that bring in the same unqualified name are an error at the import, resolved by qualifying one.
 - **Prelude:** the built-in types and their functions (maths, arrays, strings, maps) are in scope everywhere. The rest of the standard library is imported by name: `std.image`, `std.window`, `std.thread`.
-- **Module values:** top-level `let` and `var` are initialised when the module loads, after the modules it imports. A program starts at `main` in the module given to `rhom run`.
+- **Module values:** top-level `let` and `var` are initialised when the module loads, after the modules it imports. A program starts at `main` in the module given to `mira run`.
 - **Cycles:** two modules may import each other, since calls resolve through cells at run time. A struct must be defined before another struct embeds it by value.
 
 ### Methods across modules
@@ -329,31 +329,31 @@ fn +(a: Tile, b: Tile) -> Tile { ... }          // joins the built-in +
 
 ### Packages
 
-A package is a directory with a file `package.rhom`. The file is one `package(...)` in Rhom's own syntax, read by Rhom's parser, so a mistake in it gets the usual report:
+A package is a directory with a file `package.mira`. The file is one `package(...)` in Mira's own syntax, read by Mira's parser, so a mistake in it gets the usual report:
 
 ```
 package(
     name: "orbit",
     version: "0.1.0",
-    main: "src/orbit.rhom",
+    main: "src/orbit.mira",
     needs: ["sdl", "wgpu", "../shapes"])
 ```
 
-- **Parts:** `name` is required; `main` is the file that `import name` loads and that `rhom run` starts with (without it, the package's name with `.rhom`); `version` is recorded and not yet compared.
-- **Needs:** a need without a `/` is a package that comes with Rhom, as Odin's vendor collection does. A need with a `/` is the directory of another package, from the directory of the package file. Nothing is fetched from a network and there is no lock file.
-- **Bundled packages** are in `lib/`: `gltf`, `gpu`, `math`, `screen`, `sdl` and `wgpu` today. They are looked for in `$RHOM_HOME/lib`, then near the `rhom` program (`../lib/rhom`, `../share/rhom/lib`), then where Rhom was built.
-- **Imports:** in `import a.b.c`, if `a` is a package that the importer's package needs, the module is `b/c.rhom` beside that package's main file, and `import a` is the main file. Otherwise it is a file of the importer's own package, and for the program also a file in a directory of `RHOM_PATH`.
+- **Parts:** `name` is required; `main` is the file that `import name` loads and that `mira run` starts with (without it, the package's name with `.mira`); `version` is recorded and not yet compared.
+- **Needs:** a need without a `/` is a package that comes with Mira, as Odin's vendor collection does. A need with a `/` is the directory of another package, from the directory of the package file. Nothing is fetched from a network and there is no lock file.
+- **Bundled packages** are in `lib/`: `gltf`, `gpu`, `math`, `screen`, `sdl` and `wgpu` today. They are looked for in `$MIRA_HOME/lib`, then near the `mira` program (`../lib/mira`, `../share/mira/lib`), then where Mira was built.
+- **Imports:** in `import a.b.c`, if `a` is a package that the importer's package needs, the module is `b/c.mira` beside that package's main file, and `import a` is the main file. Otherwise it is a file of the importer's own package, and for the program also a file in a directory of `MIRA_PATH`.
 - **Module names:** a module inside a package is known in the image as `package.module`, whoever imports it, so the program's own `mesh` and the `mesh` of `shapes` are two modules.
 - **Only what is named:** a program with a package file can import only the packages its file names; the report for another says which line to add. A single file with no package file can import any bundled package, so a first program needs no project.
-- **Commands:** `rhom run DIR` (or `rhom run` inside it) runs a package; a file inside a package belongs to it. `rhom new NAME` makes a package that runs. `rhom packages` lists the bundled ones.
-- **Not built:** fetching from git, version requirements, and a way to install the bundled packages outside the source tree other than `RHOM_HOME`.
+- **Commands:** `mira run DIR` (or `mira run` inside it) runs a package; a file inside a package belongs to it. `mira new NAME` makes a package that runs. `mira packages` lists the bundled ones.
+- **Not built:** fetching from git, version requirements, and a way to install the bundled packages outside the source tree other than `MIRA_HOME`.
 
 ### The packages `math` and `gpu`
 
-Both are written in Rhom and come with it.
+Both are written in Mira and come with it.
 
 - **`math`** adds the rest of glam's vocabulary to the built-in types, with glam's names: `from_translation`, `from_scale`, `from_rotation_x/y/z`, `from_axis_angle`, `from_quat`, `from_scale_rotation_translation` and its inverse, `look_at_rh`, `look_to_rh`, `perspective_rh` and its `_lh`, `_gl` and infinite forms, `orthographic_rh`, `transform_point3`, `transform_vector3`, `project_point3`, and for quaternions `quat_from_*`, `quat_to_axis_angle`, `slerp` and `lerp`. A method of glam's `Quat` has `quat_` before its name where a `Mat4` function has the same one.
-- **Checked against glam:** `lib/math/glam.txt` is what glam 0.30 prints for a set of inputs (`tools/glam_reference.rs`), and the test `math_agrees_with_glam` gives Rhom the same inputs. The built-in transforms are in that test too.
+- **Checked against glam:** `lib/math/glam.txt` is what glam 0.30 prints for a set of inputs (`tools/glam_reference.rs`), and the test `math_agrees_with_glam` gives Mira the same inputs. The built-in transforms are in that test too.
 - **`gpu`** is a layer over `wgpu` and `sdl` for one window: `open`, `running`, `close`; `pipeline(shader, attributes: [3, 3], uniforms: [u])`; `mesh(numbers, indices: ...)`; `uniform(bytes)` and `write(u, value)`; `begin`, `draw`, `end`; `key`, `button`, `mouse`, `wheel`, `time`, `step`, `aspect`; `capture` for the picture as an image. Its state is in the module's `var`s, since a struct is a value and there is one window.
 - **A vertex** is a row of floats, and `attributes` gives the count of each part. A uniform struct is written with `pack`, so its fields should be `mat4`, `vec4` and `f32`: a `vec3` field takes 12 bytes in C and 16 in WGSL.
 - **Mistakes:** wgpu-native reports a mistake through a callback and then hands back something unusable, and it ends the process if such a thing is submitted. `gpu` notes the callback, returns `none` from `pipeline` and `bindings`, and leaves out a picture whose commands were refused.
@@ -371,7 +371,7 @@ Both are written in Rhom and come with it.
 
 ## Macros
 
-A macro is a Rhom function that runs at compile time: it receives syntax trees and returns the syntax tree to compile in their place. A macro call is marked with `!` after its name, as in Rust.
+A macro is a Mira function that runs at compile time: it receives syntax trees and returns the syntax tree to compile in their place. A macro call is marked with `!` after its name, as in Rust.
 
 ```
 macro timed(label, body) {
@@ -384,7 +384,7 @@ macro timed(label, body) {
 }
 
 macro check(cond) {
-    let text = source(cond)                     // the expression, as Rhom
+    let text = source(cond)                     // the expression, as Mira
     quote { if !$cond { error("check failed: " ++ $text) } }
 }
 
@@ -394,10 +394,10 @@ check!(img.width > 0)
 
 - **Calling:** `name!(args)` calls a macro, and `name! { ... }` one whose only argument is a block. A block written after the call is passed as its last argument, so a macro can read like a built-in statement. In the condition of an `if` or `while`, the value of a `for` and the subject of a `match`, a `{` starts the body, so a macro call there takes no block after it, as a struct literal cannot follow `if` in Rust. `!` after a name was free: `!` is otherwise only a prefix, and `!=` one token.
 - **Defining:** `macro name(a, b) { ... }` defines a function named `name!`, which takes and gives back trees; its parameters have no types. So `describe`, `doc`, redefinition and modules treat it as a function. A file's functions are compiled in order, so a macro is defined before the lines below it are compiled.
-- **Arguments are parsed Rhom:** each argument is an ordinary expression or block, already parsed. A macro rearranges and generates code but cannot define new syntax, so editors and tools can always read a source file.
+- **Arguments are parsed Mira:** each argument is an ordinary expression or block, already parsed. A macro rearranges and generates code but cannot define new syntax, so editors and tools can always read a source file.
 - **Quoting:** `quote { ... }` builds a syntax tree: of the one line inside it, or a block of several. Inside it, `$x` inserts a tree, `$(expr)` inserts a computed one, and `$...xs` inserts each tree of an array in a list (the arguments of a call, the items of an array or tuple, the lines of a block). `$x` may stand where a block goes (`if !$c $body`) and, holding the tree of a name, where a name is bound: `let $n = ...`, a pattern, a parameter. A number, a str, a bool or `none` is put in as written; an array or a tuple of trees as an array or tuple literal.
 - **Hygiene:** names a quote binds, like `start` above, are renamed (`start·3`, which cannot be typed), so they cannot collide with names at the call site. `ident("name")` makes a deliberately visible name when capture is wanted.
-- **Full language at compile time:** a macro body is ordinary Rhom and can call any function already in the image, including file reads and maths. An error in it is reported in the macro, with a note naming the call it was expanding; it stops at the break prompt as any error does.
+- **Full language at compile time:** a macro body is ordinary Mira and can call any function already in the image, including file reads and maths. An error in it is reported in the macro, with a note naming the call it was expanding; it stops at the break prompt as any error does.
 
 ### Syntax trees as data
 
@@ -418,7 +418,7 @@ macro swap(a, b) {
 
 - **Looking inside:** `kind(t)` is what the tree is, as a word: `"name"`, `"int"`, `"str"`, `"call"`, `"binary"`, `"block"`, `"if"`, `"let"`, `"fn"` and so on. `name(t)` is its name, if it has one: of a name, a field, an operator, the function a call calls. `parts(t)` is an array of the trees inside it: a call's arguments, a block's lines, an operator's two sides.
 - **Source positions:** every tree keeps the position it was written at. `fail(tree, message)` reports an error at that position in the caller’s file. Code a quote made has the position of the macro call.
-- **Seeing the result:** `expand(quote { timed!("x") { f() } })` at the REPL gives the code a macro call turns into, and the REPL prints a tree as `quote { ... }`. `source(t)` is a tree as Rhom text.
+- **Seeing the result:** `expand(quote { timed!("x") { f() } })` at the REPL gives the code a macro call turns into, and the REPL prints a tree as `quote { ... }`. `source(t)` is a tree as Mira text.
 - **Not built:** taking a tree apart with `match` (`Expr.Name(_)`), which waits for trees as an enum of every kind of node.
 
 ### Macros on declarations
@@ -456,7 +456,7 @@ pub struct Vertex { pos: vec3, normal: vec3, uv: vec2 }
 - **Hygiene across quotes:** every quote built while one macro call is expanded marks the names it binds with the same number, and a name one quote binds and another uses is the same name. So `cache` above is one variable, new for each use of `memo!`.
 - **Not built:** values on the macro's line (`memo!(100)`); the kinds of an enum as trees.
 
-Because a declaration macro receives a whole typed function as a tree, a library can translate a Rhom function into shader code. That is a use the design allows, not a planned feature.
+Because a declaration macro receives a whole typed function as a tree, a library can translate a Mira function into shader code. That is a use the design allows, not a planned feature.
 
 ### Macros in modules and the live image
 
@@ -503,22 +503,22 @@ LLVM is compatible with live redefinition, given one rule: every global function
 7. **Tiers: decided against.** The plan was to compile a form unoptimised at once, then optimise it in the background and swap it in. Measured on the BVH tree example (65 forms, 2026-12-22), it would not pay:
    - **Compiling is already quick at the prompt:** at O2 the median form takes 9 ms (90th percentile 56 ms); a quick tier (O0, fast code generator) would make that 2 ms. Two thirds of compile time is LLVM making machine code, not optimising. The one place it would help is starting a program: 1.9 s of compiling for this one, against 0.3 s.
    - **Quick code is slow:** the quick tier ran the inner loop at half speed (2721 against 1350 ns a ray); the fast code generator alone accounts for most of that.
-   - **The speed to be had is the locals:** without the break prompt's locals the loop ran 26% faster (999 ns). That is what `seal` gives a finished module, and `rhom run -O` a whole program, while the code being worked on keeps its locals, which is when they are wanted. So there is one tier, at O2, with locals except in sealed modules and under `-O`.
+   - **The speed to be had is the locals:** without the break prompt's locals the loop ran 26% faster (999 ns). That is what `seal` gives a finished module, and `mira run -O` a whole program, while the code being worked on keeps its locals, which is when they are wanted. So there is one tier, at O2, with locals except in sealed modules and under `-O`.
    - **Without locals:** `,locals` in such a frame says why and how to see them: take `seal` out of the file, `reload` the module at the break prompt, and `,restart` the frame.
 
 The program is driven the way a Lisp image is: start it serving the REPL protocol, and an editor sends forms to the running process.
 
 ```
-rhom run app.rhom --serve 127.0.0.1:4005
+mira run app.mira --serve 127.0.0.1:4005
 ```
 
 ### REPL
 
-The REPL follows scm's (`docs/repl.md` in the scm repository): a session plus a protocol, with the session's request handler as the only door. The terminal prompt, `rhom --serve` and every editor are clients of that door, so the terminal path is never the only one that works.
+The REPL follows scm's (`docs/repl.md` in the scm repository): a session plus a protocol, with the session's request handler as the only door. The terminal prompt, `mira --serve` and every editor are clients of that door, so the terminal path is never the only one that works.
 
 ```
-$ rhom
-rhom 0.1
+$ mira
+mira 0.1
 main> let k = 1.5
 main> fn brighten(c) { c * k }
 brighten
@@ -546,14 +546,14 @@ main> ,quit
 
   | Command | Effect |
   | --- | --- |
-  | `rhom` | A prompt on an empty image |
-  | `rhom -e 'dot(a, b)'` | Evaluate one expression and print it |
-  | `rhom file.rhom` | Load a file, call `main` if defined, exit |
-  | `rhom run app.rhom --serve 127.0.0.1:4005` | Run a program and serve the protocol over TCP |
-  | `rhom --connect 127.0.0.1:4005` | The terminal prompt on a running image |
+  | `mira` | A prompt on an empty image |
+  | `mira -e 'dot(a, b)'` | Evaluate one expression and print it |
+  | `mira file.mira` | Load a file, call `main` if defined, exit |
+  | `mira run app.mira --serve 127.0.0.1:4005` | Run a program and serve the protocol over TCP |
+  | `mira --connect 127.0.0.1:4005` | The terminal prompt on a running image |
 
 - **Requests:** `eval`, `complete`, `describe`, `parse`, `interrupt` and `ping`, each with an id that the answer echoes. `eval` also names the module to compile in. An unknown key is ignored, so a newer client works with an older image.
-- **Wire format:** proposed to be scm's own, `(:op eval :id 7 :code "...")` with Rhom source in `:code`, so that the Emacs mode and the `edit` REPL pane work on a Rhom image with little change. A client parses no Rhom; what it knows comes from the image.
+- **Wire format:** proposed to be scm's own, `(:op eval :id 7 :code "...")` with Mira source in `:code`, so that the Emacs mode and the `edit` REPL pane work on a Mira image with little change. A client parses no Mira; what it knows comes from the image.
 - **Reading:** `parse` answers complete, incomplete or invalid. The prompt's continuation and an editor's Return key ask the same question, so they cannot disagree. A form is complete at the newline unless a brace, bracket, parenthesis or operator leaves it open.
 - **Answers:** an `eval` answer carries the printed value, whatever the form printed (also when it failed), and on failure a message and backtrace. It says whether the host stopped the evaluation or the code failed.
 - **Printing:** a value is printed in a form that can be read back, pretty-printed to 80 columns. A definition prints its name; a `let` and a form whose value is `none` print nothing.
@@ -561,9 +561,9 @@ main> ,quit
 - **Comma commands:** these belong to the terminal client, not the language: `,load FILE`, `,time EXPR`, `,expand FORM`, `,bt`, `,help`, `,quit`. `,time` reports how long the code ran, and apart from that what compiling and printing the line took: compiling a line takes milliseconds whatever it calls, and counted in, it made a short run at the prompt look several times slower than the same call from `main`. The prompt started in a package's directory, or given one of its files with `,load`, reads the package file, so `import` finds the packages it needs. `load`, `expand`, `in` and `reload` are ordinary forms, so every client has them.
 - **Interrupt:** it is out of band. Ctrl-C at the prompt, or `interrupt` on a second connection, sets a flag that the evaluating thread tests at its next safe point. Where a break handler is installed (the terminal, an editor over Swank), the thread stops there, at the break prompt: not an error, so it can go on (`,continue`) or step. Without one the evaluation is given up, as before.
 - **Stepping:** a step stops at the next safe point, so its steps are a function entered and a loop's next turn: `,step` at the next one, `,next` at the next one in this function or a caller, so calls are stepped over, and `,out` at the next one in a caller. A thread steps by setting a bit of the safe-point flag, which other threads see and ignore. A safe point notes its position in the frame record only on its slow path, when the flag is set, so code that is not stopping pays nothing for it. Stepping statement by statement would need a test before each statement: not built.
-- **Swank:** `--swank ADDR` serves SLIME's protocol (src/swank.rs), for rayed. A request on thread t runs on a fresh thread; `:repl-thread` is the connection's worker, which evaluates with a break handler that serves the debugger from inside the stopped operation, a level deeper for an error at a break. `input()` asks the editor (`:read-from-minibuffer`). With no program, the main thread is lent to the sends, since on macOS a window opens only there: a send runs on it when it is free, and the next send waits for it up to two seconds, so sends keep their order; past that it is a program that keeps the thread, such as a window's loop, and later sends run beside it on the worker (thread 2 in the protocol is the main thread). A send from a file not loaded yet first sets it up as `rhom run` would: its package, and its folder as where modules are found. `(rhom:fast t)` switches the image to fast code, as `-O` compiles, and `(rhom:fast nil)` back: what is defined is compiled again the new way, sealed modules aside; a frame without locals tells the debugger why in their place. Cross-references (`swank:xref`) count only the names a function does not bind itself, so a parameter or local of the same name, or a struct's field, is not a use; a bare name is of the module it resolves to there.
+- **Swank:** `--swank ADDR` serves SLIME's protocol (src/swank.rs), for rayed. A request on thread t runs on a fresh thread; `:repl-thread` is the connection's worker, which evaluates with a break handler that serves the debugger from inside the stopped operation, a level deeper for an error at a break. `input()` asks the editor (`:read-from-minibuffer`). With no program, the main thread is lent to the sends, since on macOS a window opens only there: a send runs on it when it is free, and the next send waits for it up to two seconds, so sends keep their order; past that it is a program that keeps the thread, such as a window's loop, and later sends run beside it on the worker (thread 2 in the protocol is the main thread). A send from a file not loaded yet first sets it up as `mira run` would: its package, and its folder as where modules are found. `(mira:fast t)` switches the image to fast code, as `-O` compiles, and `(mira:fast nil)` back: what is defined is compiled again the new way, sealed modules aside; a frame without locals tells the debugger why in their place. Cross-references (`swank:xref`) count only the names a function does not bind itself, so a parameter or local of the same name, or a struct's field, is not a use; a bare name is of the module it resolves to there.
 - **Introspection:** `///` lines before a `fn`, a `struct`, a field of a struct or an `extern fn` document it; `////` is a plain comment. Being comments, they can be gathered into an API document from the source alone, without running it. `describe` reads them for an editor and `,doc NAME` at the prompt. From code, `doc(f)` is that text (`""` if there is none), `signature(f)` the definition, one line for each of a function's definitions, and `apropos("text")` the sorted names that contain the text, whatever its case: those the module sees, and the public names of the modules it imports, as `geo.area`. `f` is a function or struct, or its name as a str; a function value is found by the name that holds it. `,sig NAME` and `,apropos TEXT` are the same at the prompt, and an editor asks `(:op apropos :text ...)`. Completion is over the names visible in the current module.
-- **Terminal client:** line editing, tab completion and history in `~/.rhom_history`. The prompt shows the current module. With standard input not a terminal, forms are read as plain lines without prompts.
+- **Terminal client:** line editing, tab completion and history in `~/.mira_history`. The prompt shows the current module. With standard input not a terminal, forms are read as plain lines without prompts.
 - **Threads:** each connection evaluates on a thread of its own, and compiling a form does not wait for running code. So a form sent on one connection is compiled, and a function redefined, while a loop started from another connection or from `main` is still running. `interrupt` stops every evaluation running at that moment.
 
 - **Inlining through a guard:** a typed call to a function with one definition of up to 150 expressions compiles a copy of the function into the caller's code, where LLVM may inline it. The call first checks that the name still holds the function value the copy was made from (one compare, where the call through the cell already loads the value); if not, it goes through the name as before. So a redefinition takes effect at once, even in a loop that is running and never returns. Each definition records the copies it holds; when a copied function is defined again, the image compiles its callers again, quietly, to make them fast again. A copy keeps its own frame record, so the break prompt shows the copied function's frame, with its own file and line. A function is not copied into itself, and copies go two deep at most. A call-heavy loop ran 22% faster.
@@ -587,7 +587,7 @@ struct Vertex { pos: vec3, uv: vec2 }  // fully typed struct = C layout
 glUniformMatrix4fv(loc, 1, false, view.ptr)
 glBufferData(GL_ARRAY_BUFFER, verts.bytes, verts.ptr, GL_STATIC_DRAW)
 
-// A Rhom function passed as a C callback
+// A Mira function passed as a C callback
 SDL_AddEventWatch(fn(data, event) { on_event(event) }, none)
 ```
 
@@ -596,13 +596,13 @@ SDL_AddEventWatch(fn(data, event) { on_event(event) }, none)
 - **Graphics types:** `vec3` is 12 packed bytes and `mat4` is 16 `f32` in column-major order, which is what OpenGL, Vulkan and image libraries expect.
 - **Callbacks:** a function handed to C becomes a trampoline that calls through the function’s cell. Redefining the function changes what C calls.
 - **Garbage collector:** buffers and anything passed as `ptr` are pinned for the duration of the call. Memory that C keeps must come from `alloc` and `free`, or be pinned explicitly.
-- **Bindings from headers:** `rhom bind SDL3/SDL.h` generates the `extern` declarations using libclang.
+- **Bindings from headers:** `mira bind SDL3/SDL.h` generates the `extern` declarations using libclang.
 
 Three costs come with the FFI.
 
 - **Struct by value:** LLVM does not apply the C calling convention for aggregates. The compiler must implement the rules for each platform (x86-64 SysV, ARM64, Windows x64). This is the largest piece of FFI work.
-- **Crashes:** a segfault inside C ends the image. It cannot be caught and restarted like a Rhom error.
-- **Foreign threads:** a callback on a thread that C created must register with the collector before running Rhom code; the trampoline does this.
+- **Crashes:** a segfault inside C ends the image. It cannot be caught and restarted like a Mira error.
+- **Foreign threads:** a callback on a thread that C created must register with the collector before running Mira code; the trampoline does this.
 
 ## Memory and errors
 
@@ -642,15 +642,15 @@ Native code does not describe its own frames, so the compiler has to. This is de
 - **What that gives:** a backtrace with names and positions, `,locals`, and evaluation of typed-in forms against a frame's slots, including assignment to them.
 - **Errors are raised in place:** the failing operation calls the runtime before anything returns, so the break REPL runs with every frame still present. `,return EXPR` makes that call return the value; `,abort` makes it return the error marker, which unwinds.
 - **Restarting a frame:** `,restart N` unwinds to frame N, whose function is called again, as its name defines it now, with the arguments the frame was given (not what its parameters were assigned since). Every error leaving a function defined with `fn name` goes through one block of its own, which asks the runtime whether this frame is the one chosen; if so, it calls the name with the arguments and returns that result, checked against the old result type. So the usual fix is: define the function again at the break prompt, then `,restart 0`. The top level and functions without names cannot be restarted. Restarting costs nothing until an error happens.
-- **Cost:** a record costs a few stores per call, and keeping locals costs the inner loop of the BVH example 26%. Code is compiled with its locals by default. A sealed module, and a program run with `-O` or an image switched to fast code over Swank (`rhom:fast`, rayed's Fast code), keep only the name and position of each frame; `,locals` there says why, and how to see them. `reload`, `reset`, `import` and `seal` can be typed at the break prompt, so a module can be unsealed and reloaded and the frame restarted with `,restart`.
+- **Cost:** a record costs a few stores per call, and keeping locals costs the inner loop of the BVH example 26%. Code is compiled with its locals by default. A sealed module, and a program run with `-O` or an image switched to fast code over Swank (`mira:fast`, rayed's Fast code), keep only the name and position of each frame; `,locals` there says why, and how to see them. `reload`, `reset`, `import` and `seal` can be typed at the break prompt, so a module can be unsealed and reloaded and the frame restarted with `,restart`.
 
 ### Error messages
 
-Rhom will be used by students, so a message must say what is wrong in the terms of the program, show where, and say what to try. This is a requirement on every error the compiler and runtime can produce, checked by tests on the message text.
+Mira will be used by students, so a message must say what is wrong in the terms of the program, show where, and say what to try. This is a requirement on every error the compiler and runtime can produce, checked by tests on the message text.
 
 ```
 error: `+` is not defined for an int and a str
-  at shade.rhom:12:22
+  at shade.mira:12:22
   12 |     let label = count + " rays"
      |                       ^
   hint: to join text use `++`, and turn the number into text with `str(count)`
@@ -660,7 +660,7 @@ error: `+` is not defined for an int and a str
 - **Position:** every error has a line and a column, including errors at run time: the position is compiled into the call that reports the error.
 - **Plain words:** a message names the values and types involved (`r` is a str) and avoids compiler vocabulary.
 - **Suggestions for names:** an unknown name is compared with the names that exist, and a near match is offered: "did you mean `normalize`?".
-- **Habits from other languages:** `;`, `def`, `function`, `elif`, `and`, `or`, `not`, `null`, `True`, `if x:` and `=` in a condition each get a hint that gives the Rhom form.
+- **Habits from other languages:** `;`, `def`, `function`, `elif`, `and`, `or`, `not`, `null`, `True`, `if x:` and `=` in a condition each get a hint that gives the Mira form.
 - **Signatures:** a call with the wrong number or types of arguments shows how the function is defined.
 - **Only real suggestions:** a hint names only things that exist in the image, and is left out when there is nothing useful to say.
 - **Found early:** what can be checked when a form is compiled is reported then: assignment to a `let`, `break` outside a loop, an operator with no definition for the known types, an unclosed brace with the line that opened it.
@@ -730,56 +730,56 @@ The compiler is proposed in Rust on LLVM’s ORC JIT, built in stages that each 
    - The collector is precise and does not move objects: mark and sweep, with every thread stopped at a safe point (a function entry or a loop back-edge). Allocating never collects; it counts, and asks for a collection at the next safe point once 4 MB has been allocated, or as much as was in use after the last collection if that is more.
    - Roots are the cells of the global names, the root slots of every running function, and pinned objects. A compiled function stores each value that may be on the heap in a slot of its frame record, and the slot keeps it until the function returns or the same expression runs again. So a large value made early in a long-running function stays until that function returns, even if nothing uses it.
    - Because objects do not move, an address stays good while its object is reachable. Pinning is therefore only keeping an object reachable from outside the program; the runtime has it, and the language gets it with `ptr` in stage 6.
-   - `gc()` collects at once and gives the number of objects in use. `RHOM_GC_EVERY=3000` in the environment collects each time that many bytes have been allocated, which is how the collector is tested.
+   - `gc()` collects at once and gives the number of objects in use. `MIRA_GC_EVERY=3000` in the environment collects each time that many bytes have been allocated, which is how the collector is tested.
    - The cost: the ray tracer is 8% slower than without a collector, and a loop that only allocates is about twice as slow.
    - Threads as built: `spawn(f)` and `join(t)`; `channel()`, `send(ch, v)`, `recv(ch)`; `mutex()` and `lock(m, f)`, which runs `f` while holding the lock; `parallel_for(from, to, f)`; `pmap(array, f)`; `sleep(seconds)`. A thread that waits does not hold up the collector, and Ctrl-C stops it.
    - `parallel_for` and `pmap` start their threads at each call and share the work out in small pieces. A pool that lives between calls, with work stealing, is not built.
    - An error on another thread is not stopped at a break prompt there. It is reported, with the place and the functions of that thread, by the `join`, `parallel_for` or `pmap` that waited for it.
    - Nothing yet stops two threads changing the same thing. A global `var` is shared by all threads, not thread-local with `shared` as designed; `atomic<T>` is not built. Two threads that change the same array or the same captured `var` without a lock can crash the image, not merely give a wrong answer. Writing different pixels of an image, or different elements of an array that does not grow, is safe.
    - What a worker thread prints goes to the terminal, not to the editor session that started the work.
-6. **C FFI.** `lib`, `extern fn`, pointers, callbacks through trampolines, then struct-by-value per platform, then `rhom bind`. Ends with: a window driven from the image.
+6. **C FFI.** `lib`, `extern fn`, pointers, callbacks through trampolines, then struct-by-value per platform, then `mira bind`. Ends with: a window driven from the image.
    Stages 1 to 6 are built, except the parts of stage 6 listed here as not built. How it was built:
-   - `lib sdl = "SDL3"` opens a library: a path, or a name looked for as `libSDL3.dylib` or `libSDL3.so` in the directories of `RHOM_LIBRARY_PATH`, then where the system looks, then among the macOS frameworks. `extern fn` with no `from` finds the function in the process and everything it has loaded, which includes the C library.
-   - An `extern fn` becomes a Rhom function whose body is the C call, so it has typed and generic entries, takes part in `map` and `x.f()`, and reports a wrong argument like any function. The C types are `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, `bool`, `cstr`, `ptr<T>` and `fn(...) -> ...`. An int wider than the C type is cut to it without an error.
-   - A pointer is a value of its own kind, `ptr`, shown as `<ptr 0x...>`. The `T` of `ptr<T>` is not checked. Where C wants a pointer it may be given a ptr, `none` for null, or an array, image, vector or matrix, which give the address of their elements. The null pointer equals `none`. In a Rhom function a ptr parameter is written without a type.
+   - `lib sdl = "SDL3"` opens a library: a path, or a name looked for as `libSDL3.dylib` or `libSDL3.so` in the directories of `MIRA_LIBRARY_PATH`, then where the system looks, then among the macOS frameworks. `extern fn` with no `from` finds the function in the process and everything it has loaded, which includes the C library.
+   - An `extern fn` becomes a Mira function whose body is the C call, so it has typed and generic entries, takes part in `map` and `x.f()`, and reports a wrong argument like any function. The C types are `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, `bool`, `cstr`, `ptr<T>` and `fn(...) -> ...`. An int wider than the C type is cut to it without an error.
+   - A pointer is a value of its own kind, `ptr`, shown as `<ptr 0x...>`. The `T` of `ptr<T>` is not checked. Where C wants a pointer it may be given a ptr, `none` for null, or an array, image, vector or matrix, which give the address of their elements. The null pointer equals `none`. In a Mira function a ptr parameter is written without a type.
    - `x.ptr` and `x.bytes` work on arrays, images, vectors and matrices. A vector or matrix in a typed local is copied to give it an address, so C cannot write into it.
    - Memory for C: `alloc(bytes)`, `free(p)`, `offset(p, bytes)`, and `read_i32(p, i)`, `write_i32(p, i, x)` and the same for `u8`, `i64`, `f32`, `f64` and `ptr`; `read_str(p)` and `read_text(p, bytes)`. An array is packed by its element type, but there are only `[int]` (64-bit) and `[float]` (64-bit) arrays of numbers, so a buffer of `i32` or `f32` is made with `alloc`.
-   - A Rhom function given where C wants a function becomes a trampoline compiled for that C signature. The trampoline holds the function value and not a name's cell: to have a redefinition take effect, give a small function that calls the real one by name, as `examples/window.rhom` does. A trampoline and its function are kept for the life of the image.
+   - A Mira function given where C wants a function becomes a trampoline compiled for that C signature. The trampoline holds the function value and not a name's cell: to have a redefinition take effect, give a small function that calls the real one by name, as `examples/window.mira` does. A trampoline and its function are kept for the life of the image.
    - A callback may arrive on a thread that C made; it is entered as an evaluation of its own. This path has not been run.
    - While a thread is inside a C call the collector waits for it, so a C call that blocks for long holds up collections in other threads.
-   - A struct whose fields all have C types has a C layout: sizes, offsets and padding as a C compiler gives the same declaration. A field may be `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, `int`, `float`, `bool`, a vector or matrix (its floats), `cstr`, `ptr<T>`, a function type, or another such struct. In Rhom a sized field is an int or a float, and a `ptr`, `cstr` or function field holds any value; the sized types are for fields and `extern fn` only. A value wider than its field is cut to it without an error.
-   - A Rhom struct is not kept in that layout. It is packed into it when it goes to C and unpacked into a new value when it comes back, so what C writes into a struct it was given is not seen; for that, give memory from `alloc` and read it with `read_struct`. This is not the design's "fully typed struct = C layout" in memory, which would let `[Vertex]` be handed to C without a copy.
+   - A struct whose fields all have C types has a C layout: sizes, offsets and padding as a C compiler gives the same declaration. A field may be `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, `int`, `float`, `bool`, a vector or matrix (its floats), `cstr`, `ptr<T>`, a function type, or another such struct. In Mira a sized field is an int or a float, and a `ptr`, `cstr` or function field holds any value; the sized types are for fields and `extern fn` only. A value wider than its field is cut to it without an error.
+   - A Mira struct is not kept in that layout. It is packed into it when it goes to C and unpacked into a new value when it comes back, so what C writes into a struct it was given is not seen; for that, give memory from `alloc` and read it with `read_struct`. This is not the design's "fully typed struct = C layout" in memory, which would let `[Vertex]` be handed to C without a copy.
    - `extern fn f(r: Rect) -> Rect` passes and returns by value as the platform's C does: in int registers, in float registers, or through memory (`src/cstruct.rs`, `classify`). ARM64 is run by the tests against C functions built from `tests/structs.c`; the x86-64 rules are written and have never been run. Functions that C calls may take and return structs too.
    - Where C wants a pointer, a struct is packed for the length of the call, and so is an array of structs, one after another. What a field points at (text for a `cstr`, a struct, an array of structs) goes in the same block. The copy is made at every call; `pack(value)` makes it once, as memory that `free` gives back, for a buffer that C keeps or that is passed often.
    - `size_of(Rect)`, `pack(value)`, `read_struct(p, Rect, i)`, `write_struct(p, i, value)`.
-   - `pub extern fn` lets other modules call a C function, so a binding is a module: `lib/sdl/sdl.rhom`. Bindings keep C's names.
-   - Not built: a vector or matrix passed to C by value outside a struct; an array of fixed length inside a struct (`float m[16]` can be a `mat4`; others cannot be written); unions and bit fields; C functions with a variable number of arguments, such as `printf`; `rhom bind`. On Apple ARM64 an int narrower than 32 bits that is passed on the stack (after eight int arguments) is given four bytes where C expects one or two.
+   - `pub extern fn` lets other modules call a C function, so a binding is a module: `lib/sdl/sdl.mira`. Bindings keep C's names.
+   - Not built: a vector or matrix passed to C by value outside a struct; an array of fixed length inside a struct (`float m[16]` can be a `mat4`; others cannot be written); unions and bit fields; C functions with a variable number of arguments, such as `printf`; `mira bind`. On Apple ARM64 an int narrower than 32 bits that is passed on the stack (after eight int arguments) is given four bytes where C expects one or two.
    - On macOS a window must be made and driven on the main thread, which is the one that runs a file's `main`. Evaluations from an editor run on other threads: they may redefine functions, and must not call the window library themselves.
-   - The one window library used is SDL3, the same as deck and the ray modeller. `examples/window.rhom` gives SDL the image's own floats as a surface and copies it to the window's surface; no OpenGL. The first version used GLFW and OpenGL, and its key callback is how callbacks from a window library were run; the SDL version reads events with `SDL_PollEvent` and uses no callback. 
+   - The one window library used is SDL3, the same as deck and the ray modeller. `examples/window.mira` gives SDL the image's own floats as a surface and copies it to the window's surface; no OpenGL. The first version used GLFW and OpenGL, and its key callback is how callbacks from a window library were run; the SDL version reads events with `SDL_PollEvent` and uses no callback. 
    - A window outlives its loop wherever the process does: at the prompt, under `--serve` and from an editor. Two things keep it from being a picture that answers nothing. `sdl.close_window(w)` destroys the window and reads events for a third of a second, because on macOS a destroyed window leaves the screen only when events are read (one read leaves it frozen in its closing animation). And `while_waiting(f)` names one function that the runtime calls about twenty times a second on any thread that waits for the programmer: the terminal prompt and break prompt (which read their lines on another thread once there is such a function), Swank's break loop and its wait between sends on the lent main thread, and the idle loop of `--serve`. `sdl` gives it a function that reads the events on the main thread and closes a window whose close button is pressed; `gpu` gives it one that closes through `gpu.close()`, in the middle of a frame too. An error in the function is dropped.
-   - Drawing with the GPU goes through WebGPU: `lib/wgpu/wgpu.rhom` declares all of webgpu.h and wgpu.h of wgpu-native 27 (about 560 constants, 104 structs and 211 functions), and `examples/triangle` draws with it in an SDL3 window. The module is written by `tools/bind_wgpu.py` from the two headers, not by `rhom bind`, which is still not built; every struct's size was compared with C's. A handle is a `ptr<void>`, an enum a `u32`, and `nextInChain` takes any struct. `WGPUStringViewFromC`, `wgpu_view` and `wgpu_text` are the only names in it that the headers do not have: text that C hands to a callback comes with a length and no zero byte, so it is read with `read_text(p, bytes)`.
-   - The triangle example has been run on a Mac only, where its surface is made from a Metal layer. It also has the lines that make the surface from a Wayland or an X11 window, taken from SDL's window properties, and the dev shell puts the Vulkan loader on `LD_LIBRARY_PATH` on Linux; none of that has been run. wgpu-native reports a mistake through the error callback, and for some mistakes (an invalid pipeline that reaches `wgpuQueueSubmit`, for one) then ends the process, which Rhom cannot stop.
+   - Drawing with the GPU goes through WebGPU: `lib/wgpu/wgpu.mira` declares all of webgpu.h and wgpu.h of wgpu-native 27 (about 560 constants, 104 structs and 211 functions), and `examples/triangle` draws with it in an SDL3 window. The module is written by `tools/bind_wgpu.py` from the two headers, not by `mira bind`, which is still not built; every struct's size was compared with C's. A handle is a `ptr<void>`, an enum a `u32`, and `nextInChain` takes any struct. `WGPUStringViewFromC`, `wgpu_view` and `wgpu_text` are the only names in it that the headers do not have: text that C hands to a callback comes with a length and no zero byte, so it is read with `read_text(p, bytes)`.
+   - The triangle example has been run on a Mac only, where its surface is made from a Metal layer. It also has the lines that make the surface from a Wayland or an X11 window, taken from SDL's window properties, and the dev shell puts the Vulkan loader on `LD_LIBRARY_PATH` on Linux; none of that has been run. wgpu-native reports a mistake through the error callback, and for some mistakes (an invalid pipeline that reaches `wgpuQueueSubmit`, for one) then ends the process, which Mira cannot stop.
    - A file's constants (`let` with a written-out value) and `extern fn`s are checked when the file loads and compiled when code first mentions the name, because LLVM takes one to four milliseconds for each: `import wgpu` went from three seconds to under a fifth of one. A name waits only if nothing has mentioned it: no code given to the image before, and no form of its file that runs when the file loads. One that is already defined is defined again at once when its file is reloaded.
    - Triple-quoted text is built, without interpolation, which no string has yet.
-   - Named values and defaults for structs are built. A field of a type `T?` without a default has the default `none`, as Swift gives optionals; any other field without a default must be given, so a forgotten value is caught where the struct is made. A default that is written out (`0`, `"mesh"`, `none`) is kept as a value; any other is a function of no arguments that the struct calls. Defining a struct again with the same fields and other defaults keeps the struct, so values made before still belong to it. Every field of the structs in `examples/wgpu.rhom` has a default: nothing (0, `none`), or the WebGPU standard's own where that differs, which `tools/bind_wgpu.py` lists by hand because this version of the header does not give them.
+   - Named values and defaults for structs are built. A field of a type `T?` without a default has the default `none`, as Swift gives optionals; any other field without a default must be given, so a forgotten value is caught where the struct is made. A default that is written out (`0`, `"mesh"`, `none`) is kept as a value; any other is a function of no arguments that the struct calls. Defining a struct again with the same fields and other defaults keeps the struct, so values made before still belong to it. Every field of the structs in `examples/wgpu.mira` has a default: nothing (0, `none`), or the WebGPU standard's own where that differs, which `tools/bind_wgpu.py` lists by hand because this version of the header does not give them.
    - Named arguments and defaults for functions are built. A call that names a value or leaves one out is completed when it runs, from the function's definition at that moment, so it costs a lookup that a call with every argument in place does not. A default written inside `fn(...)` without a name is an error.
    - A struct waits to be compiled like a constant or a C function, and a waiting declaration brings with it the ones it mentions. So the types of an `extern fn` are checked when it is first used; only that the C function exists is checked when the file loads.
    - Tested on macOS on ARM64 only.
 7. **Live-image depth.** Dependency tracking, struct migration, the resumable debugger and `seal` are built; a background optimisation tier was measured and decided against (Live image, item 7). Macros are built as in Macros, declaration macros included, except `match` on trees.
-8. **Bundles for students, Windows included.** Not started; to do when the language is ready to hand out. A student gets one download per system and needs no Nix, Rust or LLVM: `bin/rhom`, the C libraries beside it (SDL3, wgpu-native), and the bundled packages in `lib/rhom`.
-   - For every system: `rhom` looks for C libraries in its own `lib` directory as well as in `RHOM_LIBRARY_PATH`, and a build step produces the bundle.
-   - For Windows, a native `rhom.exe` and not WSL, since wgpu reaches DirectX 12 directly there:
+8. **Bundles for students, Windows included.** Not started; to do when the language is ready to hand out. A student gets one download per system and needs no Nix, Rust or LLVM: `bin/mira`, the C libraries beside it (SDL3, wgpu-native), and the bundled packages in `lib/mira`.
+   - For every system: `mira` looks for C libraries in its own `lib` directory as well as in `MIRA_LIBRARY_PATH`, and a build step produces the bundle.
+   - For Windows, a native `mira.exe` and not WSL, since wgpu reaches DirectX 12 directly there:
      - struct passing by the Windows x64 rules (1, 2, 4 or 8 bytes in a register, anything else by pointer);
      - `LoadLibrary` and `GetProcAddress` in place of `dlopen` and `dlsym`, and `SDL3.dll` as the file name;
-     - `;` between the directories of `RHOM_PATH` and `RHOM_LIBRARY_PATH`;
+     - `;` between the directories of `MIRA_PATH` and `MIRA_LIBRARY_PATH`;
      - a console handler for Ctrl-C;
      - the surface from `SDL.window.win32.hwnd` and `WGPUSurfaceSourceWindowsHWND` in the triangle example;
      - a Windows form of the test that compiles a C library.
    - Set up a Windows build job (GitHub Actions) first, so that each piece is compiled and tested on a real Windows machine.
-9. **Ahead-of-time compiling.** `rhom build FILE` is built, for `wasm32-wasip1`, and `rhom build --native FILE` for the machine it runs on. How, for wasm first:
-   - The build loads the program in an image that *captures* (`Image::capturing`, `src/aot.rs`). Each form is compiled and run by the JIT as always, so macros and definitions work, but its code names what it uses instead of holding addresses: a runtime function by its symbol (`src/rtabi.rs` lists them), and an object the image keeps (a global's cell, a struct, a function's cases, a text) as a number into a table, `rhom_objects`. The bitcode of every form is kept, with the order the forms ran in.
+9. **Ahead-of-time compiling.** `mira build FILE` is built, for `wasm32-wasip1`, and `mira build --native FILE` for the machine it runs on. How, for wasm first:
+   - The build loads the program in an image that *captures* (`Image::capturing`, `src/aot.rs`). Each form is compiled and run by the JIT as always, so macros and definitions work, but its code names what it uses instead of holding addresses: a runtime function by its symbol (`src/rtabi.rs` lists them), and an object the image keeps (a global's cell, a struct, a function's cases, a text) as a number into a table, `mira_objects`. The bitcode of every form is kept, with the order the forms ran in.
    - `src/frozen.rs` writes down each object in the table (`freeze`). `src/link.rs` links the bitcode into one module with that snapshot as data, optimises it for wasm, and has `wasm-ld` link it with the runtime and wasi-libc.
-   - The runtime is this same crate compiled as a static library for wasm (`src/built.rs`: everything but the compiler, the JIT and the image), built by `build.rs` and kept inside `rhom`. `src/start.rs` is its `_start`: make the prelude, make the snapshot's objects again (`thaw`), fill the table, run the forms in order, call `main`, and report an uncaught error as the image does.
+   - The runtime is this same crate compiled as a static library for wasm (`src/built.rs`: everything but the compiler, the JIT and the image), built by `build.rs` and kept inside `mira`. `src/start.rs` is its `_start`: make the prelude, make the snapshot's objects again (`thaw`), fill the table, run the forms in order, call `main`, and report an uncaught error as the image does.
    - On wasm32 a `Value` passed to C-ABI Rust is passed by pointer, so the runtime's entries there are shims that take the two words; pointer fields that compiled code reads at fixed offsets are padded to 8 bytes.
    - A `quote` is carried as its text and read again at start.
    - Left for later: C calls (as wasm imports), threads (`spawn` is an error; `parallel_for` and `pmap` run in turn), a browser host for `image` and windows, and a friendly report for a stack that runs out (the wasm trap is shown as it is). Top-level forms run at build time as well as at start. A program is about 2.5 MB, nearly all of it the runtime.
@@ -790,7 +790,7 @@ The compiler is proposed in Rust on LLVM’s ORC JIT, built in stages that each 
 
 ## Open decisions
 
-- [ ] **Name.** Check `rhom` more thoroughly (package registries, trademarks). A first web search found nothing named Rhom, but Rhombus, a macro-extensible language built on Racket, is close in name.
+- [ ] **Name.** Check `mira` (package registries, trademarks, other languages and tools of the name). It has not been checked since the language was renamed from Rhom.
 - [ ] **Default float width.** Proposed: `float` is f64 and `vec3` is f32, with `vec3d` for code that wants doubles. The alternative is f32 everywhere.
 - [x] **Macros.** A call is marked with `!` after the name (`timed!(...)`, chosen over `@timed(...)` and over no marker, which would make a trailing block ambiguous after `if`), and macros cannot define new syntax.
 - [ ] **Dispatch rule.** Proposed: dispatch on all arguments. Dispatch on the first argument only is simpler and faster to resolve at run time.
@@ -798,7 +798,7 @@ The compiler is proposed in Rust on LLVM’s ORC JIT, built in stages that each 
 - [ ] **Threads.** The runtime and library split is settled (see Threads). Still to confirm: a global var is thread-local unless declared shared.
 - [ ] **Compiler language.** Proposed: Rust with LLVM. Self-hosting is a later question.
 - [ ] **Array mutability.** Proposed: arrays are references, and mutation needs a `var` binding or a `var` parameter. The alternative is value semantics with copy-on-write.
-- [ ] **REPL wire format.** Proposed: scm's protocol unchanged, with Rhom source in `:code`, so the existing Emacs and `edit` clients can be reused. The alternative is a Rhom-syntax or JSON protocol.
+- [ ] **REPL wire format.** Proposed: scm's protocol unchanged, with Mira source in `:code`, so the existing Emacs and `edit` clients can be reused. The alternative is a Mira-syntax or JSON protocol.
 - [ ] **Restarts.** Not designed beyond the break REPL's `,return`, `,restart` and `,abort`: whether code can offer named restarts, as in Common Lisp's condition system.
 - [ ] **Image tools.** Not designed: go to definition, who-calls, `trace`, and an inspector for values.
 - [ ] **Packages.** Not designed: how a project names external dependencies, where they are fetched from, and how versions are pinned.

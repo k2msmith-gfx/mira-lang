@@ -2,13 +2,13 @@
 
 Chapter 17 built a program for the browser, and lost two things on the
 way: threads and C. This chapter builds for the machine you are sitting
-at. `rhom build --native` writes an ordinary program, the kind you start
+at. `mira build --native` writes an ordinary program, the kind you start
 with `./name`, and it keeps both.
 
 You build four programs you already have: the Julia set of chapter 17,
 the rows of chapter 12, the plasma window of chapter 13 and the flock of
 chapter 16. Then you put the flock in a folder that you can hand to
-someone who has never heard of Rhom.
+someone who has never heard of Mira.
 
 ![The window: three hundred small darts in loose groups, each group one colour](images/16-window.png)
 
@@ -22,10 +22,10 @@ from an Apple M4 Pro.
 Start where chapter 17 did, in `examples/book/17-wasm`:
 
 ```
-$ rhom julia.rhom
+$ mira julia.mira
 the Julia set of -0.8 + 0.156i in 72 ms
 5156 of 153600 pixels never leave
-$ rhom build --native julia.rhom
+$ mira build --native julia.mira
 built julia (3395 KB): run it with `./julia`
 $ ./julia 0.285 0.01
 the Julia set of 0.285 + 0.01i in 72 ms
@@ -35,29 +35,29 @@ the Julia set of 0.285 + 0.01i in 72 ms
 The program is named after the file. `-o` gives it another name:
 
 ```
-$ rhom build --native julia.rhom -o seahorse
+$ mira build --native julia.mira -o seahorse
 built seahorse (3395 KB): run it with `./seahorse`
 ```
 
 There is no `--dir=.` this time. `./julia` is a program like `ls`: it
 reads and writes where you may, its `args()` are the words after its
-name, and `julia.png` is in the directory. An error is reported as `rhom`
+name, and `julia.png` is in the directory. An error is reported as `mira`
 reports it, and the program ends with status 1:
 
 ```
 $ ./julia 0.3
 error: julia needs two numbers, the two parts of the seed, but it was given 1
-  at julia.rhom:50:9
+  at julia.mira:50:9
   50 |         error("julia needs two numbers, the two parts of the seed, but it was given {len(words)}")
      |         ^
   backtrace:
-    [0] seed  at julia.rhom:50:9
-    [1] main  at julia.rhom:56:20
+    [0] seed  at julia.mira:50:9
+    [1] main  at julia.mira:56:20
 $ echo $?
 1
 ```
 
-The report shows the line of the source, though `julia.rhom` need not be
+The report shows the line of the source, though `julia.mira` need not be
 there: the text of the program is kept inside the built file for this.
 
 > **Coming from C:** this is `cc julia.c -o julia` in one step, with the
@@ -76,47 +76,47 @@ julia:
 ```
 
 Two libraries, and every Mac has both. (`otool` is the Mac's tool; on
-Linux it is `ldd julia`.) There is no Rhom in the list: the runtime is
+Linux it is `ldd julia`.) There is no Mira in the list: the runtime is
 inside the file, as it was inside `julia.wasm`, and it is most of the
 3.4 MB. So this file can be copied to another Mac with the same kind of
 processor and it will run there.
 
 What is not inside is the compiler. That is why the file is 3 MB and
-`rhom` is over 100, and it is why a built program has no prompt.
+`mira` is over 100, and it is why a built program has no prompt.
 
 ## Threads
 
-`rows.rhom` of chapter 12 draws two views of the Mandelbrot set with
+`rows.mira` of chapter 12 draws two views of the Mandelbrot set with
 `parallel_for`. As wasm it would draw them on one thread. Built for the
 machine, in `examples/book/12-threads`:
 
 ```
-$ rhom rows.rhom
+$ mira rows.mira
 the whole set: 53 ms
 the seahorse:  58 ms
-$ rhom build --native rows.rhom
+$ mira build --native rows.mira
 built rows (3432 KB): run it with `./rows`
 $ ./rows
 the whole set: 34 ms
 the seahorse:  30 ms
 ```
 
-Every core works, as under `rhom`. `spawn`, channels and mutexes are all
-there too. `rows.rhom` has `import fractal`, and the build took
-`fractal.rhom` from beside it without being told: whatever the program
+Every core works, as under `mira`. `spawn`, channels and mutexes are all
+there too. `rows.mira` has `import fractal`, and the build took
+`fractal.mira` from beside it without being told: whatever the program
 imports is compiled in.
 
-Do not read much into the times. Under `rhom` the first call of each
+Do not read much into the times. Under `mira` the first call of each
 function includes compiling it, which the built program did yesterday.
 A long run shows no such gap, because the machine code is the same.
 
 ## Calling C
 
-`sort.rhom` of chapter 13 gives a Rhom function to C's `qsort`. In
+`sort.mira` of chapter 13 gives a Mira function to C's `qsort`. In
 `examples/book/13-c`:
 
 ```
-$ rhom build --native sort.rhom
+$ mira build --native sort.mira
 built sort (3418 KB): run it with `./sort`
 $ ./sort
 C asked 13 times
@@ -126,26 +126,26 @@ C asked 11 times
 ```
 
 `qsort` is in the system's own library, which every program has open.
-`plasma.rhom` wants more: it imports `sdl`, and that opens SDL3.
+`plasma.mira` wants more: it imports `sdl`, and that opens SDL3.
 
 ```
-$ rhom build --native plasma.rhom
+$ mira build --native plasma.mira
 built plasma (3503 KB): run it with `./plasma`
   it opens the library "SDL3" when it starts: here that is /nix/store/lyzj36mf3dq51n9xy45nj43dz8sk021v-sdl3-3.4.10-lib/lib/libSDL3.dylib
 $ ./plasma
 ```
 
-A window opens with the moving picture, at the speed it had under `rhom`.
+A window opens with the moving picture, at the speed it had under `mira`.
 Space, the arrows, S and Esc do what they did.
 
 Read the build's second line with care. SDL is *not* inside `plasma`. The
-program opens it when it starts, as `rhom` does at the line `lib sdl =
+program opens it when it starts, as `mira` does at the line `lib sdl =
 "SDL3"`, and the build tells you where it found it so that you know what
 the program depends on. The path will differ on your machine.
 
 ## Functions that C calls back
 
-One thing about C is different in a built program, and `sorts.rhom`
+One thing about C is different in a built program, and `sorts.mira`
 finds it. It sorts a hundred times, and each time it gives `qsort` a
 function written on the spot:
 
@@ -163,30 +163,30 @@ fn c_sort(values, rising) {
 ```
 
 ```
-$ rhom sorts.rhom
+$ mira sorts.mira
 100 sorts; the last gave [99, 9, 5, 2, -3, -8]
-$ rhom build --native sorts.rhom
+$ mira build --native sorts.mira
 built sorts (3418 KB): run it with `./sorts`
 $ ./sorts
 error: parameter `compare` of `qsort` was given a function, and a built program can give C at most 64 different functions of one kind
-  at sorts.rhom:17:5
+  at sorts.mira:17:5
   17 |     qsort(p, n, 4, fn(a, b) {
      |     ^
   hint: define the function once, with `fn name`, and give that each time; a `fn(...) { ... }` written where it is given is a new function at each call
   backtrace:
-    [0] c_sort  at sorts.rhom:17:5
-    [1] main    at sorts.rhom:30:16
+    [0] c_sort  at sorts.mira:17:5
+    [1] main    at sorts.mira:30:16
 ```
 
-C cannot call a Rhom function as it is. It needs a small piece of
-machine code to call, which hands the call on. Under `rhom` the compiler
+C cannot call a Mira function as it is. It needs a small piece of
+machine code to call, which hands the call on. Under `mira` the compiler
 writes a piece whenever one is wanted. A built program has no compiler,
 so the build writes 64 of them for each kind of function that the
 program gives to C, and the program uses them up. A `fn(...) { ... }`
 that holds a variable is a new function every time the line runs, and
 the 65th has no piece left.
 
-The cure is the hint's. `sorts2.rhom` has two functions with names, and
+The cure is the hint's. `sorts2.mira` has two functions with names, and
 gives C one or the other:
 
 ```
@@ -197,7 +197,7 @@ fn down(a, b) { read_i32(b, 0) - read_i32(a, 0) }
 ```
 
 ```
-$ rhom build --native sorts2.rhom
+$ mira build --native sorts2.mira
 built sorts2 (3418 KB): run it with `./sorts2`
 $ ./sorts2
 100 sorts; the last gave [99, 9, 5, 2, -3, -8]
@@ -209,11 +209,11 @@ limit: they give C a handful of functions once, at the start.
 
 ## A package: the flock
 
-`rhom build --native` alone, in a package's directory, builds the
+`mira build --native` alone, in a package's directory, builds the
 package. In `examples/book/16-project/flock`:
 
 ```
-$ rhom build --native
+$ mira build --native
 built flock (4421 KB): run it with `./flock`
   it opens the library "SDL3" when it starts: here that is /nix/store/lyzj36mf3dq51n9xy45nj43dz8sk021v-sdl3-3.4.10-lib/lib/libSDL3.dylib
   it opens the library "wgpu_native" when it starts: here that is /nix/store/49adnc4a6hkwfza8dp0y2l5jhspfqia2-wgpu-native-27.0.4.0/lib/libwgpu_native.dylib
@@ -228,7 +228,7 @@ and `math` packages are all in the one file. `./flock picture` writes
 and hawks, as before.
 
 The program takes its name from the package. Build from one directory
-up, with `rhom build --native flock`, and the name is already taken by
+up, with `mira build --native flock`, and the name is already taken by
 the directory. The build says so and tells you to pick another with
 `-o`.
 
@@ -238,7 +238,7 @@ the directory. The build says so and tells you to pick another with
 found them. On another machine they are not. A built program looks for a
 library in this order:
 
-1. the directories in `RHOM_LIBRARY_PATH`, if it is set;
+1. the directories in `MIRA_LIBRARY_PATH`, if it is set;
 2. beside the program, and in a directory `lib` beside it;
 3. where the system keeps libraries;
 4. where the library was when the program was built.
@@ -322,11 +322,11 @@ So the way to work does not change. Write the program in the image,
 where you can stop it, look, and change it while it runs. Build it when
 it is ready to leave.
 
-| | `rhom file.rhom` | `rhom build` | `rhom build --native` |
+| | `mira file.mira` | `mira build` | `mira build --native` |
 | --- | --- | --- | --- |
 | Makes | nothing: it runs | `file.wasm` | `file` |
-| Run with | `rhom` | `wasmtime`, a browser | nothing |
-| Runs on | where `rhom` is | anywhere | machines like yours |
+| Run with | `mira` | `wasmtime`, a browser | nothing |
+| Runs on | where `mira` is | anywhere | machines like yours |
 | Threads | yes | one | yes |
 | C | yes | no | yes, with its libraries beside it |
 | Files | yes | those it is given | yes |
@@ -334,27 +334,27 @@ it is ready to leave.
 
 ## Try it
 
-1. **Edit, build, run.** Change the colours of `plasma.rhom`, build, and
-   run. Then do the same under `rhom` with the window open (chapter 13).
+1. **Edit, build, run.** Change the colours of `plasma.mira`, build, and
+   run. Then do the same under `mira` with the window open (chapter 13).
    Which loop would you rather tune colours in?
-2. **A long run.** Give `rows.rhom` a picture of 3840 by 2560 and time
-   it under `rhom` and built. How big is the gap now, and why?
-3. **Use them up.** In `sorts.rhom`, what is the largest number of
+2. **A long run.** Give `rows.mira` a picture of 3840 by 2560 and time
+   it under `mira` and built. How big is the gap now, and why?
+3. **Use them up.** In `sorts.mira`, what is the largest number of
    rounds that the built program survives? Change `c_sort` to take the
    comparing function as a parameter, and call it with `up` and `down`.
 4. **Hide a library.** Build `plasma`, make a folder for it without a
-   `lib`, and run it with `RHOM_LIBRARY_PATH` set to an empty directory.
+   `lib`, and run it with `MIRA_LIBRARY_PATH` set to an empty directory.
    It still runs. Which of the four places found SDL? Use
    `DYLD_PRINT_LIBRARIES` to see.
 5. **Both ways.** `flock picture` needs no window and no C. Can the flock
    be built for wasm? Read what the build says, then make a package with
-   `boids.rhom`, `picture.rhom` and a small `main` that can, and show its
+   `boids.mira`, `picture.mira` and a small `main` that can, and show its
    picture on chapter 17's page.
 
 ## The end of the book
 
-You have seen all of Rhom that there is today. The appendices are for
-looking things up: [Rhom at a glance](a-glance.md) has the whole language
+You have seen all of Mira that there is today. The appendices are for
+looking things up: [Mira at a glance](a-glance.md) has the whole language
 on a few pages, and [Coming from another language](b-coming-from.md) has
 the habits that bite.
 

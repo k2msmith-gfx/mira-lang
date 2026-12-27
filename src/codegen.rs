@@ -468,7 +468,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             }
             _ => form,
         };
-        let symbol = format!("rhom_form_{}", self.form_id);
+        let symbol = format!("mira_form_{}", self.form_id);
         self.function(&symbol, "this form", &[], &[], Ty::Any, form, &[], true).map_err(|mut d| {
             d.source = self.source;
             d
@@ -600,7 +600,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         }
         if matches!(ty, Type::Name(name, _) if name == "ptr") || text == "cstr" {
             return Err(Diagnostic::new(format!("`{text}` is a type for an `extern fn` or a field of a struct only"), pos)
-                .hint("in a Rhom function leave the parameter without a type: a ptr or a function is passed as it is"));
+                .hint("in a Mira function leave the parameter without a type: a ptr or a function is passed as it is"));
         }
         let visible = self.globals.visible(&self.home);
         let structs = visible.iter().filter(|n| self.struct_named(n, pos).is_ok_and(|s| s.is_some())).map(String::as_str);
@@ -609,7 +609,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             "integer" | "Int" | "long" | "number" => Some("int"),
             "i64" | "i8" | "i16" | "i32" | "u8" | "u16" | "u32" | "u64" | "f32" | "f64" => {
                 let plain = if text.starts_with('f') { "float" } else { "int" };
-                return Err(Diagnostic::new(format!("`{text}` is a type for an `extern fn` or a field of a struct only"), pos).hint(format!("here write `{plain}`: Rhom has one kind of {plain}, and `{text}` says how C stores it")));
+                return Err(Diagnostic::new(format!("`{text}` is a type for an `extern fn` or a field of a struct only"), pos).hint(format!("here write `{plain}`: Mira has one kind of {plain}, and `{text}` says how C stores it")));
             }
             "double" | "Float" | "real" => Some("float"),
             "boolean" | "Bool" => Some("bool"),
@@ -622,7 +622,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             Some(name) => format!("did you mean `{name}`? The types are {TYPES}"),
             None => format!("the types are {TYPES}; a struct must be defined before it is used as a type"),
         };
-        Err(Diagnostic::new(format!("`{text}` is not a type that Rhom has"), pos).hint(hint))
+        Err(Diagnostic::new(format!("`{text}` is not a type that Mira has"), pos).hint(hint))
     }
 
     fn annotated(&self, ty: &Option<Type>, pos: Pos) -> R<Ty> {
@@ -722,7 +722,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             Ty::Vec(_) | Ty::Quat | Ty::Mat(_) => {
                 let slot = self.alloca(self.lty(tv.ty), "floats")?;
                 self.b.build_store(slot, tv.v)?;
-                self.bits(self.rt(gfx::rhom_floats as *const () as usize, &[self.int(tv.ty.tag()), self.to_int(slot)?])?)?
+                self.bits(self.rt(gfx::mira_floats as *const () as usize, &[self.int(tv.ty.tag()), self.to_int(slot)?])?)?
             }
         };
         self.make(self.int(tv.ty.tag()), bits)
@@ -820,7 +820,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         };
         let result = call.try_as_basic_value().unwrap_basic().into_struct_value();
         // It may be a new heap object.
-        if addr != rt::rhom_safepoint as *const () as usize && addr != rt::rhom_frames as *const () as usize {
+        if addr != rt::mira_safepoint as *const () as usize && addr != rt::mira_frames as *const () as usize {
             self.keep(result)?;
         }
         Ok(result)
@@ -857,7 +857,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
     fn link(&mut self, name: &str) -> R<()> {
         let info: &'static FrameInfo = Box::leak(Box::new(FrameInfo { name: name.to_string(), module: self.home.clone(), locals: Mutex::new(Vec::new()), again: self.again.take(), kept: self.locals }));
         let record = self.alloca(self.i64t.array_type(6), "frame")?;
-        let head = self.to_ptr(self.bits(self.rt(rt::rhom_frames as *const () as usize, &[])?)?)?;
+        let head = self.to_ptr(self.bits(self.rt(rt::mira_frames as *const () as usize, &[])?)?)?;
         let prev = self.load_ptr(head)?;
         self.b.build_store(self.word(record, 0)?, prev)?;
         self.b.build_store(self.word(record, 1)?, self.addr(info))?;
@@ -938,7 +938,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let failed = self.block("failed");
         self.at(failed);
         self.unlink()?;
-        let wanted = self.rt(rt::rhom_restart_wanted as *const () as usize, &[self.to_int(record.record)?])?;
+        let wanted = self.rt(rt::mira_restart_wanted as *const () as usize, &[self.to_int(record.record)?])?;
         let wanted = self.b.build_int_compare(IntPredicate::NE, self.bits(wanted)?, self.int(0), "wanted")?;
         let leave = self.split(wanted, "again", "leave")?;
         let again = self.here();
@@ -955,7 +955,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             self.b.build_store(self.item(argv, i)?, boxed)?;
         }
         let args = [self.addr(global), self.int(ptys.len() as u64), self.to_int(argv)?];
-        let result = self.rt(rt::rhom_again as *const () as usize, &args)?;
+        let result = self.rt(rt::mira_again as *const () as usize, &args)?;
         let is_error = self.b.build_int_compare(IntPredicate::EQ, self.tag(result)?, self.int(value::ERROR), "is_error")?;
         let again_failed = self.split(self.b.build_not(is_error, "fine")?, "fine", "again_failed")?;
         let fine = self.here();
@@ -1006,20 +1006,20 @@ impl<'c, 'g> Codegen<'c, 'g> {
             Ty::Any => self.bool_t.const_int(1, false),
             Ty::Float => self.b.build_or(is(value::FLOAT)?, is(value::INT)?, "fits")?,
             Ty::Struct(def) => {
-                let answer = self.rt(rt::rhom_instance as *const () as usize, &[tag, bits, self.addr(def)])?;
+                let answer = self.rt(rt::mira_instance as *const () as usize, &[tag, bits, self.addr(def)])?;
                 self.b.build_int_compare(IntPredicate::NE, self.bits(answer)?, self.int(0), "fits")?
             }
             Ty::Maybe(def) => {
-                let answer = self.rt(rt::rhom_instance as *const () as usize, &[tag, bits, self.addr(def)])?;
+                let answer = self.rt(rt::mira_instance as *const () as usize, &[tag, bits, self.addr(def)])?;
                 let instance = self.b.build_int_compare(IntPredicate::NE, self.bits(answer)?, self.int(0), "instance")?;
                 self.b.build_or(instance, is(value::NONE)?, "fits")?
             }
             Ty::Array(elem) => {
-                let answer = self.rt(gfx::rhom_is_array as *const () as usize, &[tag, bits, self.addr(elem)])?;
+                let answer = self.rt(gfx::mira_is_array as *const () as usize, &[tag, bits, self.addr(elem)])?;
                 self.b.build_int_compare(IntPredicate::NE, self.bits(answer)?, self.int(0), "fits")?
             }
             Ty::Map(types) => {
-                let answer = self.rt(crate::map::rhom_is_map as *const () as usize, &[tag, bits, self.addr(types)])?;
+                let answer = self.rt(crate::map::mira_is_map as *const () as usize, &[tag, bits, self.addr(types)])?;
                 self.b.build_int_compare(IntPredicate::NE, self.bits(answer)?, self.int(0), "fits")?
             }
             Ty::Or(ty) => self.b.build_or(is(value::NONE)?, self.fits(tag, bits, *ty)?, "fits")?,
@@ -1055,7 +1055,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let bad = self.split(self.fits(tag, bits, ty)?, "ok", "bad_value")?;
         let ok = self.here();
         self.at(bad);
-        self.rt(rt::rhom_bad_substitute as *const () as usize, &[tag, bits, self.text(what), self.text(&ty.kind().a())])?;
+        self.rt(rt::mira_bad_substitute as *const () as usize, &[tag, bits, self.text(what), self.text(&ty.kind().a())])?;
         self.ret_error()?;
         self.at(ok);
         self.from_any(v, ty)
@@ -1106,7 +1106,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let cont = self.here();
         self.at(slow);
         self.mark(pos)?;
-        self.check(self.rt(rt::rhom_safepoint as *const () as usize, &[])?)?;
+        self.check(self.rt(rt::mira_safepoint as *const () as usize, &[])?)?;
         self.b.build_unconditional_branch(cont)?;
         self.at(cont);
         Ok(())
@@ -1149,7 +1149,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let bits = tv.v.into_int_value();
                 let fine = self.b.build_int_compare(IntPredicate::NE, bits, self.int(0), "not_none")?;
                 let args = [self.text(what), self.addr(b), self.loc(pos)];
-                self.raise_or(fine, rt::rhom_was_none as *const () as usize, &args, to, |_| Ok(bits.into()))
+                self.raise_or(fine, rt::mira_was_none as *const () as usize, &args, to, |_| Ok(bits.into()))
             }
             (Ty::Any, to) => {
                 let v = tv.v.into_struct_value();
@@ -1157,13 +1157,13 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let fits = self.fits(tag, bits, to)?;
                 let what = self.text(what);
                 let (helper, args) = match to {
-                    Ty::Struct(def) => (rt::rhom_expected_struct as *const () as usize, vec![tag, bits, what, self.addr(def), self.loc(pos)]),
-                    Ty::Maybe(def) => (rt::rhom_expected_maybe as *const () as usize, vec![tag, bits, what, self.addr(def), self.loc(pos)]),
+                    Ty::Struct(def) => (rt::mira_expected_struct as *const () as usize, vec![tag, bits, what, self.addr(def), self.loc(pos)]),
+                    Ty::Maybe(def) => (rt::mira_expected_maybe as *const () as usize, vec![tag, bits, what, self.addr(def), self.loc(pos)]),
                     Ty::Array(_) | Ty::Map(_) | Ty::Or(_) | Ty::Fn(_) => {
                         let ty: &'static Ty = Box::leak(Box::new(to));
-                        (rt::rhom_expected_array as *const () as usize, vec![tag, bits, what, self.addr(ty), self.loc(pos)])
+                        (rt::mira_expected_array as *const () as usize, vec![tag, bits, what, self.addr(ty), self.loc(pos)])
                     }
-                    _ => (rt::rhom_expected as *const () as usize, vec![tag, bits, what, self.loc_with(pos, to.tag())]),
+                    _ => (rt::mira_expected as *const () as usize, vec![tag, bits, what, self.loc_with(pos, to.tag())]),
                 };
                 self.raise_or(fits, helper, &args, to, |cg| cg.from_any(v, to))
             }
@@ -1231,7 +1231,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let v = tv.v.into_struct_value();
                 let [tag, bits] = self.words(v)?;
                 let is_bool = self.b.build_int_compare(IntPredicate::EQ, tag, self.int(value::BOOL), "is_bool")?;
-                let cond = self.raise_or(is_bool, rt::rhom_not_bool as *const () as usize, &[tag, bits, self.loc(e.pos)], Ty::Bool, |cg| {
+                let cond = self.raise_or(is_bool, rt::mira_not_bool as *const () as usize, &[tag, bits, self.loc(e.pos)], Ty::Bool, |cg| {
                     Ok(cg.b.build_int_compare(IntPredicate::NE, bits, cg.int(0), "cond")?.into())
                 })?;
                 Ok(cond.into_int_value())
@@ -1273,7 +1273,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let boxed = mutable && self.frame().captured.contains(name);
         let ptr = if boxed {
             let slot = self.alloca(self.ptr_t, name)?;
-            let heap = self.rt(rt::rhom_box as *const () as usize, &self.words(self.boxed(tv)?)?)?;
+            let heap = self.rt(rt::mira_box as *const () as usize, &self.words(self.boxed(tv)?)?)?;
             self.b.build_store(slot, self.to_ptr(self.bits(heap)?)?)?;
             slot
         } else {
@@ -1297,7 +1297,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             let _ = load.set_volatile(true);
         }
         let bound = self.b.build_is_not_null(current, "bound")?;
-        let v = self.raise_or(bound, rt::rhom_unbound as *const () as usize, &[addr, self.loc(pos)], Ty::Any, |cg| Ok(cg.load_any(current)?.into()))?;
+        let v = self.raise_or(bound, rt::mira_unbound as *const () as usize, &[addr, self.loc(pos)], Ty::Any, |cg| Ok(cg.load_any(current)?.into()))?;
         Ok(v.into_struct_value())
     }
 
@@ -1308,7 +1308,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
 
     fn write_global(&self, global: &'static Global, v: Any<'c>) -> R<()> {
         let [tag, bits] = self.words(v)?;
-        self.rt(rt::rhom_global_set as *const () as usize, &[self.addr(global), tag, bits])?;
+        self.rt(rt::mira_global_set as *const () as usize, &[self.addr(global), tag, bits])?;
         Ok(())
     }
 
@@ -1473,7 +1473,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let ok = self.here();
         self.at(wrong_count);
         // Either the error marker, or a value given at the break prompt to stand for the call.
-        let instead = self.rt(rt::rhom_arity as *const () as usize, &[self.to_int(closure)?, argc, self.to_int(argv)?])?;
+        let instead = self.rt(rt::mira_arity as *const () as usize, &[self.to_int(closure)?, argc, self.to_int(argv)?])?;
         self.b.build_return(Some(&instead))?;
         self.at(ok);
         let mut args: Vec<BasicMetadataValueEnum> = vec![closure.into()];
@@ -1522,7 +1522,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let shown = def.name.as_ref().map_or("this function".to_string(), |n| format!("`{n}`"));
         let captures: Vec<(String, Local<'c>)> =
             free_names(def).into_iter().filter_map(|n| self.lookup(&n).map(|local| (n, local))).collect();
-        let symbol = format!("rhom_fn_{}_{}", self.form_id, self.next_fn);
+        let symbol = format!("mira_fn_{}_{}", self.form_id, self.next_fn);
         self.next_fn += 1;
         let (generic, typed) = self.function(&symbol, &shown, &def.params, ptys, rty, &def.body, &captures, false)?;
 
@@ -1545,7 +1545,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             self.to_int(typed.as_global_value().as_pointer_value())?,
             self.int(id),
         ];
-        self.rt(rt::rhom_closure as *const () as usize, &args)
+        self.rt(rt::mira_closure as *const () as usize, &args)
     }
 
     /// The function that a top-level `fn name` adds a definition to.
@@ -1705,7 +1705,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let f = made?;
         let [tag, bits] = self.words(f)?;
         let defaults = self.values(&defaults)?;
-        self.rt(rt::rhom_define as *const () as usize, &[self.addr(case), tag, bits, self.to_int(defaults)?])?;
+        self.rt(rt::mira_define as *const () as usize, &[self.addr(case), tag, bits, self.to_int(defaults)?])?;
         Ok(any(f))
     }
 
@@ -1719,7 +1719,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             // C cannot hold a struct inside itself.
             // Nor can it lay out a struct whose fields are not known yet.
             Ok(CType::Struct(def)) if self.defining.is_some_and(|d| std::ptr::eq(d, def.0)) || !def.0.fields.is_set() || def.0.enumeration || def.0.owner.get().is_some() => (Ty::Struct(def.0), None),
-            // A function for C is checked as a Rhom function type, where it is one.
+            // A function for C is checked as a Mira function type, where it is one.
             Ok(c @ CType::Callback(_)) => (self.annotation(ty, pos).unwrap_or(Ty::Any), Some(c)),
             Ok(c @ (CType::CStr | CType::Ptr(_))) => (Ty::Any, Some(c)),
             Ok(c @ (CType::F32 | CType::F64)) => (Ty::Float, Some(c)),
@@ -1779,7 +1779,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         info.strukt = Some(def);
         let global = info.global;
         let thunks = self.values(&thunks)?;
-        self.rt(rt::rhom_define_struct as *const () as usize, &[self.addr(def), self.addr(global), self.to_int(thunks)?])?;
+        self.rt(rt::mira_define_struct as *const () as usize, &[self.addr(def), self.addr(global), self.to_int(thunks)?])?;
         Ok(global)
     }
 
@@ -1874,7 +1874,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             let global = self.publish_struct(v, kind)?;
             // A kind without fields is one value, which its name holds.
             if kind.fields.is_empty() {
-                self.rt(rt::rhom_define_unit as *const () as usize, &[self.addr(*kind), self.addr(global)])?;
+                self.rt(rt::mira_define_unit as *const () as usize, &[self.addr(*kind), self.addr(global)])?;
             }
         }
         *def.docs.lock().unwrap_or_else(|e| e.into_inner()) = (decl.doc.clone(), Vec::new());
@@ -1887,7 +1887,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         info.strukt = Some(def);
         let global = info.global;
         self.mark(pos)?;
-        self.rt(rt::rhom_define_enum as *const () as usize, &[self.addr(def), self.addr(global)])?;
+        self.rt(rt::mira_define_enum as *const () as usize, &[self.addr(def), self.addr(global)])?;
         Ok(self.none())
     }
 
@@ -1942,7 +1942,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let [tag, bits] = self.words(f)?;
         let is_fn = self.b.build_int_compare(IntPredicate::EQ, tag, self.int(value::FN), "is_fn")?;
         let result =
-            self.raise_or(is_fn, rt::rhom_not_callable as *const () as usize, &[tag, bits, self.loc(pos)], Ty::Any, |cg| Ok(cg.invoke(bits, args)?.into()))?;
+            self.raise_or(is_fn, rt::mira_not_callable as *const () as usize, &[tag, bits, self.loc(pos)], Ty::Any, |cg| Ok(cg.invoke(bits, args)?.into()))?;
         Ok(result.into_struct_value())
     }
 
@@ -2023,7 +2023,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         // A copy of the function's code, called directly, which LLVM may inline.
         let copy = if single { self.inline_copy(case) } else { None };
         let sealed = self.sealed_with(case);
-        let result = self.raise_or(is_fn, rt::rhom_not_callable as *const () as usize, &[tag, bits, self.loc(pos)], ret, |cg| {
+        let result = self.raise_or(is_fn, rt::mira_not_callable as *const () as usize, &[tag, bits, self.loc(pos)], ret, |cg| {
             let named = cg.to_ptr(bits)?;
             let current = cg.b.build_load(cg.i64t, cg.word(named, 5)?, "stamp")?.into_int_value();
             let same = cg.b.build_int_compare(IntPredicate::EQ, current, cg.int(stamp), "same_stamp")?;
@@ -2129,7 +2129,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             return None;
         }
         let shown = format!("`{}`", case.owner.name);
-        let symbol = format!("rhom_copy_{}_{}", self.form_id, self.next_fn);
+        let symbol = format!("mira_copy_{}_{}", self.form_id, self.next_fn);
         self.next_fn += 1;
         let (back, frames) = (self.here(), self.frames.len());
         // Positions in the copy are in the callee's source text.
@@ -2196,7 +2196,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 self.b.build_store(slot, self.boxed(TV { ty: *ty, v })?)?;
             }
         }
-        let made = self.rt(rt::rhom_struct as *const () as usize, &[self.addr(def), self.to_int(array)?])?;
+        let made = self.rt(rt::mira_struct as *const () as usize, &[self.addr(def), self.to_int(array)?])?;
         Ok(TV { ty: Ty::Struct(def), v: self.bits(made)?.into() })
     }
 
@@ -2274,7 +2274,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             let [tag, bits] = self.words(f)?;
             let names: &'static Vec<Option<String>> = Box::leak(Box::new(names));
             self.mark(pos)?;
-            let made = self.rt(rt::rhom_make_named as *const () as usize, &[tag, bits, self.addr(names), self.to_int(argv)?, self.loc(pos)])?;
+            let made = self.rt(rt::mira_make_named as *const () as usize, &[tag, bits, self.addr(names), self.to_int(argv)?, self.loc(pos)])?;
             return Ok(Some(any(self.check(made)?)));
         };
         let with_note = |mut d: Diagnostic| {
@@ -2313,7 +2313,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 Some(found) => found,
                 None => {
                     self.mark(pos)?;
-                    let v = self.rt(rt::rhom_default as *const () as usize, &[self.addr(def), self.int(i as u64)])?;
+                    let v = self.rt(rt::mira_default as *const () as usize, &[self.addr(def), self.int(i as u64)])?;
                     (any(self.check(v)?), pos)
                 }
             };
@@ -2354,18 +2354,18 @@ impl<'c, 'g> Codegen<'c, 'g> {
             }
             Ty::Any => {
                 let [tag, bits] = self.words(object.v.into_struct_value())?;
-                let v = self.rt(rt::rhom_field as *const () as usize, &[tag, bits, self.text(name), self.loc(pos)])?;
+                let v = self.rt(rt::mira_field as *const () as usize, &[tag, bits, self.text(name), self.loc(pos)])?;
                 Ok(any(self.check(v)?))
             }
             Ty::Vec(_) | Ty::Quat => self.swizzle(object, name, pos),
             Ty::Str if matches!(name, "len" | "chars") => {
-                let helper = if name == "len" { crate::text::rhom_str_len as *const () as usize } else { crate::text::rhom_str_chars as *const () as usize };
+                let helper = if name == "len" { crate::text::mira_str_len as *const () as usize } else { crate::text::mira_str_chars as *const () as usize };
                 let n = self.rt(helper, &[object.v.into_int_value()])?;
                 Ok(TV { ty: Ty::Int, v: self.bits(n)?.into() })
             }
             Ty::Map(_) => {
                 let [tag, bits] = self.words(self.boxed(object)?)?;
-                let v = self.check(self.rt(rt::rhom_field as *const () as usize, &[tag, bits, self.text(name), self.loc(pos)])?)?;
+                let v = self.check(self.rt(rt::mira_field as *const () as usize, &[tag, bits, self.text(name), self.loc(pos)])?)?;
                 Ok(match name {
                     "len" => TV { ty: Ty::Int, v: self.bits(v)?.into() },
                     _ => any(v),
@@ -2397,7 +2397,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let fine = self.b.build_int_compare(IntPredicate::NE, bits, self.int(0), "not_none")?;
         let args = [self.text(name), self.addr(def), self.loc(pos)];
         let ty = Ty::Struct(def);
-        let v = self.raise_or(fine, rt::rhom_none_field as *const () as usize, &args, ty, |_| Ok(bits.into()))?;
+        let v = self.raise_or(fine, rt::mira_none_field as *const () as usize, &args, ty, |_| Ok(bits.into()))?;
         Ok(TV { ty, v })
     }
 
@@ -2421,13 +2421,13 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let ty = def.fields[index].1;
                 let v = self.coerce(v, ty, &format!("field `{name}` of `{}`", def.name), value_pos)?;
                 let [tag, bits] = self.words(self.boxed(TV { ty, v })?)?;
-                let made = self.rt(rt::rhom_with as *const () as usize, &[object.v.into_int_value(), self.int(index as u64), tag, bits])?;
+                let made = self.rt(rt::mira_with as *const () as usize, &[object.v.into_int_value(), self.int(index as u64), tag, bits])?;
                 Ok(TV { ty: object.ty, v: self.bits(made)?.into() })
             }
             Ty::Any => {
                 let [o_tag, o_bits] = self.words(object.v.into_struct_value())?;
                 let [tag, bits] = self.words(self.boxed(v)?)?;
-                let made = self.rt(rt::rhom_with_named as *const () as usize, &[o_tag, o_bits, self.text(name), tag, bits, self.loc(pos)])?;
+                let made = self.rt(rt::mira_with_named as *const () as usize, &[o_tag, o_bits, self.text(name), tag, bits, self.loc(pos)])?;
                 Ok(any(self.check(made)?))
             }
             Ty::Vec(_) | Ty::Quat => self.with_swizzle(object, name, v, value_pos, pos),
@@ -2521,7 +2521,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                     }
                     let [tag, bits] = self.words(self.boxed(v)?)?;
                     self.mark(pos)?;
-                    self.check(self.rt(rt::rhom_global_assign as *const () as usize, &[self.addr(global), tag, bits, self.loc(value_pos)])?)?;
+                    self.check(self.rt(rt::mira_global_assign as *const () as usize, &[self.addr(global), tag, bits, self.loc(value_pos)])?)?;
                     Ok(())
                 }
             },
@@ -2602,7 +2602,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let op = BINARY_OPS.iter().position(|o| *o == "==").unwrap() as u64;
                 let [a_tag, a_bits] = self.words(self.boxed(tv)?)?;
                 let [b_tag, b_bits] = self.words(self.boxed(want)?)?;
-                let same = self.check(self.rt(rt::rhom_binary as *const () as usize, &[self.int(op << 56), a_tag, a_bits, b_tag, b_bits])?)?;
+                let same = self.check(self.rt(rt::mira_binary as *const () as usize, &[self.int(op << 56), a_tag, a_bits, b_tag, b_bits])?)?;
                 let matched = self.b.build_int_compare(IntPredicate::NE, self.bits(same)?, self.int(0), "matched")?;
                 let ok = self.block("matched");
                 self.b.build_conditional_branch(matched, ok, fail)?;
@@ -2620,7 +2620,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             }
             Pattern::Tuple(parts) => {
                 let [tag, bits] = self.words(self.boxed(tv)?)?;
-                let found = self.rt(rt::rhom_tuple_items as *const () as usize, &[tag, bits, self.int(parts.len() as u64)])?;
+                let found = self.rt(rt::mira_tuple_items as *const () as usize, &[tag, bits, self.int(parts.len() as u64)])?;
                 let items = self.bits(found)?;
                 let matched = self.b.build_int_compare(IntPredicate::NE, items, self.int(0), "is_tuple")?;
                 let ok = self.block("matched");
@@ -2683,7 +2683,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             return Err(d);
         }
         let [tag, bits] = self.words(self.boxed(tv)?)?;
-        let answer = self.rt(rt::rhom_instance as *const () as usize, &[tag, bits, self.addr(def)])?;
+        let answer = self.rt(rt::mira_instance as *const () as usize, &[tag, bits, self.addr(def)])?;
         let is = self.b.build_int_compare(IntPredicate::NE, self.bits(answer)?, self.int(0), "is")?;
         let ok = self.block("matched");
         self.b.build_conditional_branch(is, ok, fail)?;
@@ -2700,7 +2700,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
     /// inside, so that an error in one does not stop at the break prompt.
     fn try_catch(&mut self, body: &Expr, name: Option<&str>, handler: Option<&Expr>) -> R<TV<'c>> {
         let before = self.alloca(self.i64t, "tries_before")?;
-        let begun = self.rt(rt::rhom_try_begin as *const () as usize, &[])?;
+        let begun = self.rt(rt::mira_try_begin as *const () as usize, &[])?;
         self.b.build_store(before, self.bits(begun)?)?;
         let catch = self.block("catch");
         let loops = self.frame().loops.len();
@@ -2709,13 +2709,13 @@ impl<'c, 'g> Codegen<'c, 'g> {
         self.frame().catches.pop();
         let value = done?;
         let count = self.b.build_load(self.i64t, before, "before")?.into_int_value();
-        self.rt(rt::rhom_try_end as *const () as usize, &[count])?;
+        self.rt(rt::mira_try_end as *const () as usize, &[count])?;
         let value_end = self.here();
 
         self.at(catch);
         let count = self.b.build_load(self.i64t, before, "before")?.into_int_value();
         // An interrupt is not caught: then this goes on to the `try` outside, or leaves the function.
-        let caught = self.check(self.rt(rt::rhom_try_caught as *const () as usize, &[count])?)?;
+        let caught = self.check(self.rt(rt::mira_try_caught as *const () as usize, &[count])?)?;
         let error = TV { ty: Ty::Struct(rt::error_def()), v: self.bits(caught)?.into() };
         self.root(error)?;
         let instead = match handler {
@@ -2742,7 +2742,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let catches = &self.frames.last().unwrap().catches;
         if let Some(outer) = catches.iter().find(|c| c.loops >= loops) {
             let count = self.b.build_load(self.i64t, outer.before, "before")?.into_int_value();
-            self.rt(rt::rhom_try_end as *const () as usize, &[count])?;
+            self.rt(rt::mira_try_end as *const () as usize, &[count])?;
         }
         Ok(())
     }
@@ -2797,7 +2797,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let resume = self.here();
         self.at(mismatch);
         let [tag, bits] = self.words(self.boxed(tv)?)?;
-        self.rt(rt::rhom_no_fit as *const () as usize, &[tag, bits, self.loc(pos)])?;
+        self.rt(rt::mira_no_fit as *const () as usize, &[tag, bits, self.loc(pos)])?;
         self.ret_error()?;
         self.at(resume);
         Ok(())
@@ -2819,7 +2819,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let over = self.b.build_extract_value(both, 1, "overflow")?.into_int_value();
         let fine = self.b.build_not(over, "fits")?;
         let at = self.b.build_or(self.loc(pos), self.int(which << 56), "op_at")?;
-        Ok(self.raise_or(fine, rt::rhom_int_overflow as *const () as usize, &[x, y, at], Ty::Int, |_| Ok(result.into()))?.into_int_value())
+        Ok(self.raise_or(fine, rt::mira_int_overflow as *const () as usize, &[x, y, at], Ty::Int, |_| Ok(result.into()))?.into_int_value())
     }
 
     fn unary(&mut self, op: &'static str, tv: TV<'c>, pos: Pos) -> R<TV<'c>> {
@@ -2838,7 +2838,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 let code = UNARY_OPS.iter().position(|o| *o == op).unwrap() as u64;
                 let [tag, bits] = self.words(self.boxed(tv)?)?;
                 self.mark(pos)?;
-                let v = self.rt(rt::rhom_unary as *const () as usize, &[self.loc_with(pos, code), tag, bits])?;
+                let v = self.rt(rt::mira_unary as *const () as usize, &[self.loc_with(pos, code), tag, bits])?;
                 if op == "!" {
                     TV { ty: Ty::Bool, v: self.recover(v, Ty::Bool, "the result of `!`")? }
                 } else {
@@ -2883,7 +2883,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 "<<" | ">>" | ">>>" => {
                     // 0 to 63 places, as an unsigned comparison also catches a negative number.
                     let fine = self.b.build_int_compare(IntPredicate::ULT, y, self.int(64), "in_range")?;
-                    let v = self.raise_or(fine, rt::rhom_bad_shift as *const () as usize, &[y, self.loc(pos)], Ty::Int, |cg| {
+                    let v = self.raise_or(fine, rt::mira_bad_shift as *const () as usize, &[y, self.loc(pos)], Ty::Int, |cg| {
                         Ok(match op {
                             "<<" => cg.b.build_left_shift(x, y, "shl")?,
                             ">>" => cg.b.build_right_shift(x, y, true, "ashr")?,
@@ -2902,7 +2902,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                     "*" => self.checked_int(op, x, y, pos, 2)?,
                     _ => {
                         let nonzero = self.b.build_int_compare(IntPredicate::NE, y, self.int(0), "nonzero")?;
-                        let v = self.raise_or(nonzero, rt::rhom_division_by_zero as *const () as usize, &[self.loc(pos)], Ty::Int, |cg| {
+                        let v = self.raise_or(nonzero, rt::mira_division_by_zero as *const () as usize, &[self.loc(pos)], Ty::Int, |cg| {
                             // Dividing the smallest int by -1 overflows, which the machine instruction must not see.
                             let by_minus_one = cg.b.build_int_compare(IntPredicate::EQ, y, cg.i64t.const_all_ones(), "by_minus_one")?;
                             let safe = cg.b.build_select(by_minus_one, cg.int(1), y, "safe")?.into_int_value();
@@ -2975,7 +2975,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
 
         // Two strs: joined by a helper of their own, which cannot fail.
         if a.ty == Ty::Str && b.ty == Ty::Str && op == "++" {
-            let joined = self.rt(rt::rhom_str_concat as *const () as usize, &[a.v.into_int_value(), b.v.into_int_value()])?;
+            let joined = self.rt(rt::mira_str_concat as *const () as usize, &[a.v.into_int_value(), b.v.into_int_value()])?;
             return Ok(TV { ty: Ty::Str, v: self.bits(joined)?.into() });
         }
 
@@ -2998,7 +2998,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let [b_tag, b_bits] = self.words(self.boxed(b)?)?;
         // The operator may turn out to be a function of the program, so this is a call.
         self.mark(pos)?;
-        let v = self.rt(rt::rhom_binary as *const () as usize, &[self.loc_with(pos, code), a_tag, a_bits, b_tag, b_bits])?;
+        let v = self.rt(rt::mira_binary as *const () as usize, &[self.loc_with(pos, code), a_tag, a_bits, b_tag, b_bits])?;
         // What the operator gives is known even when its operands are not.
         Ok(match op {
             // Two strings give a string, and two arrays of one type an array of that type.
@@ -3077,7 +3077,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             ExprKind::Tuple(items) => {
                 let items = self.exprs(items)?;
                 let array = self.values(&items)?;
-                any(self.rt(rt::rhom_tuple as *const () as usize, &[self.int(items.len() as u64), self.to_int(array)?])?)
+                any(self.rt(rt::mira_tuple as *const () as usize, &[self.int(items.len() as u64), self.to_int(array)?])?)
             }
             ExprKind::Named { name, .. } => {
                 return Err(Diagnostic::new(format!("`{name}:` names a field, and only the values that make a struct can be named"), pos).hint(format!("write it inside the brackets of a struct, as in `Rect({name}: ...)`")))
@@ -3196,7 +3196,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                         let global = self.globals.info(&home, name).global;
                         let argv = self.values(&values)?;
                         self.mark(pos)?;
-                        let r = self.rt(rt::rhom_method as *const () as usize, &[self.addr(global), self.int(values.len() as u64), self.to_int(argv)?, self.loc(pos)])?;
+                        let r = self.rt(rt::mira_method as *const () as usize, &[self.addr(global), self.int(values.len() as u64), self.to_int(argv)?, self.loc(pos)])?;
                         return Ok(any(self.check(r)?));
                     }
                     let mut all = vec![(**object).clone()];
@@ -3334,7 +3334,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                     self.at(next);
                 }
                 let [tag, bits] = self.words(self.boxed(v)?)?;
-                self.rt(rt::rhom_no_match as *const () as usize, &[tag, bits, self.loc(pos)])?;
+                self.rt(rt::mira_no_match as *const () as usize, &[tag, bits, self.loc(pos)])?;
                 self.ret_error()?;
                 if results.is_empty() {
                     self.after_jump()

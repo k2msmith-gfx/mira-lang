@@ -1,7 +1,7 @@
 //! Error reports (see "Error messages" in docs/design.md).
 //!
 //! Every error is a `Diagnostic`: what is wrong, where, and when there is a
-//! likely fix, a hint. Students use Rhom, so the wording is in the program's
+//! likely fix, a hint. Students use Mira, so the wording is in the program's
 //! terms and a hint only ever names something that exists.
 
 /// A place in a source text. Lines and columns count from 1; line 0 means unknown.
@@ -103,7 +103,7 @@ fn distance(a: &str, b: &str) -> usize {
     rows[a.len()][b.len()]
 }
 
-/// For a word that means something in another language but is only a name in Rhom: what to write.
+/// For a word that means something in another language but is only a name in Mira: what to write.
 pub fn from_another_language(word: &str) -> Option<&'static str> {
     Some(match word {
         "def" | "function" | "func" | "fun" | "defn" | "proc" | "sub" => "a function is defined with `fn`: `fn name(a, b) { ... }`",
@@ -145,8 +145,8 @@ mod tests {
     fn a_rendered_report() {
         let d = Diagnostic::new("`+` is not defined for an int and a str", Pos { line: 2, col: 9 }).hint("use `++`");
         assert_eq!(
-            d.render("demo.rhom", Some("let a = 1\nlet b = a + \"x\"\n")),
-            "error: `+` is not defined for an int and a str\n  at demo.rhom:2:9\n  2 | let b = a + \"x\"\n    |         ^\n  hint: use `++`"
+            d.render("demo.mira", Some("let a = 1\nlet b = a + \"x\"\n")),
+            "error: `+` is not defined for an int and a str\n  at demo.mira:2:9\n  2 | let b = a + \"x\"\n    |         ^\n  hint: use `++`"
         );
         assert_eq!(Diagnostic::new("interrupted", Pos::default()).render("x", None), "error: interrupted");
     }

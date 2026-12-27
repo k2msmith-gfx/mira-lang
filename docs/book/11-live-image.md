@@ -1,7 +1,7 @@
 # 11. The live image
 
 In most compiled languages a program is a thing you build, run, watch,
-stop, change and build again. In Rhom the program is a place you work
+stop, change and build again. In Mira the program is a place you work
 *in*. It is called the **image**: the functions, structs and variables that
 are defined at this moment, compiled and in memory. You add to it and change
 it one definition at a time, and it never has to stop for that.
@@ -26,7 +26,7 @@ its eight neighbours: a dead cell with exactly three live neighbours comes
 alive, and a live cell with two or three stays alive. Everything else dies
 or stays dead.
 
-[life.rhom](../../examples/book/11-live-image/life.rhom) keeps the board
+[life.mira](../../examples/book/11-live-image/life.mira) keeps the board
 as one packed array of bools, row after row:
 
 ```
@@ -75,7 +75,7 @@ its own on purpose: it is the part you will want to change.
 six pixels to a cell. `main` runs 120 generations and saves three of them:
 
 ```
-$ rhom examples/book/11-live-image/life.rhom
+$ mira examples/book/11-live-image/life.mira
 generation 0: 1122 alive
 generation 20: 550 alive
 generation 120: 218 alive
@@ -90,7 +90,7 @@ make it one that stays.
 
 ## A program that stays
 
-[life2.rhom](../../examples/book/11-live-image/life2.rhom) has the same
+[life2.mira](../../examples/book/11-live-image/life2.mira) has the same
 functions. What changes is where the state lives. The board and the
 generation number move out of `main` into `var`s of the module, and a loop
 runs until somebody says stop:
@@ -126,12 +126,12 @@ reach until `main` returns, which a program of this kind never does.
 
 ## Finding your way at the prompt
 
-Start Rhom in the example's directory and load the file as a module:
+Start Mira in the example's directory and load the file as a module:
 
 ```
 $ cd examples/book/11-live-image
-$ rhom
-rhom 0.1.0  (,help for commands)
+$ mira
+mira 0.1.0  (,help for commands)
 main> import life2
 main> life2.generation
 error: `generation` is private to the module `life2`
@@ -292,7 +292,7 @@ again. For values, the two kinds of binding part ways:
 
 ![On reload a function is compiled again, a let is worked out again, and a var keeps its value](figures/11-reload.svg)
 
-Edit `life2.rhom` so that `pause` is `0.01`, save, and:
+Edit `life2.mira` so that `pause` is `0.01`, save, and:
 
 ```
 life2> pause
@@ -330,7 +330,7 @@ reload, so the image does not fill up with leftovers.
 
 Functions are the easy case. Data is harder: change a struct's fields, and
 what of the values that already exist? In most live systems they are
-orphans. Rhom brings them over.
+orphans. Mira brings them over.
 
 Say each cell should remember its age. Start with a board of plain cells
 and a function on them:
@@ -403,17 +403,17 @@ away.
     at <repl>:1:1
     1 | fn alive(was: bool, n: int) -> bool { was || n == 3 }
       | ^
-    hint: change the function in life2.rhom, then `reload life2`; or take `seal` out of the file and reload it
+    hint: change the function in life2.mira, then `reload life2`; or take `seal` out of the file and reload it
   ```
 
   Reloading its file still works, and a file reloaded without its `seal`
   line is unsealed.
-- **`rhom -O file.rhom`** runs a whole program without the record of locals.
+- **`mira -O file.mira`** runs a whole program without the record of locals.
   The break prompt still shows the frames, but `,locals` has nothing to
   show.
 
 How much they buy depends on the program. Code with many small calls
-between structs gains most; Rhom's own measurements on such a program show
+between structs gains most; Mira's own measurements on such a program show
 a quarter or so. Life's time goes into array reads in two tight loops, and
 there neither switch made a difference we could measure. So leave both off
 while you are working, and measure before you believe.
@@ -421,21 +421,21 @@ while you are working, and measure before you believe.
 ## Live editing with rayed
 
 The prompt is one door into the image. **rayed**, the editor that comes
-with Rhom's course, is another, and it is where the live image pays off:
+with Mira's course, is another, and it is where the live image pays off:
 the code you change is in a file from the start, and sending it is a
 keystroke.
 
-rayed starts a Rhom image of its own the first time you send something
-from a `.rhom` file (it runs `rhom --swank`, and talks to it over a
+rayed starts a Mira image of its own the first time you send something
+from a `.mira` file (it runs `mira --swank`, and talks to it over a
 socket). You do not manage it.
 
-![rayed with life2.rhom above and the Rhom REPL below](figures/11-rayed.svg)
+![rayed with life2.mira above and the Mira REPL below](figures/11-rayed.svg)
 
 ### A session
 
-**1. Open and run.** Open `life2.rhom`. Press `SPC m r r`, or right-press
+**1. Open and run.** Open `life2.mira`. Press `SPC m r r`, or right-press
 and choose Run. rayed saves the file, loads all of it into the image and
-calls its `main()`, as `rhom run` would. The Rhom REPL pane opens under the
+calls its `main()`, as `mira run` would. The Mira REPL pane opens under the
 file and the generations begin to scroll:
 
 ```
@@ -520,12 +520,12 @@ step: into the next function entered or loop turn, over calls, or out to
 the caller.
 
 **7. Fast code.** `SPC m r f` (or Fast code, under More in the menu)
-compiles the image as `rhom -O` does, and again switches it back. While it
+compiles the image as `mira -O` does, and again switches it back. While it
 is on, a break shows no locals. Turn it on to see how fast a thing really
 runs, and off to work.
 
 `SPC m r` has the rest: `s` starts an image, `c` connects to one that
-another program serves (a program started with `rhom run app.rhom --swank
+another program serves (a program started with `mira run app.mira --swank
 127.0.0.1:4005`), and `d` leaves it.
 
 ### A way of working
@@ -554,7 +554,7 @@ thing done.
 2. Change `colour` while it runs so that live cells are green, and save
    two pictures, before and after. Then make `picture` take the colours as
    parameters with defaults.
-3. Add `var births = 0` to `life2.rhom` and make `step` count the cells
+3. Add `var births = 0` to `life2.mira` and make `step` count the cells
    that come alive. `reload life2` while the program runs. Which values
    survived the reload, and which were set afresh?
 4. Give the board a struct: `struct Board { width: int, height: int,

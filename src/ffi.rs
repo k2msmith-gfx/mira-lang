@@ -2,12 +2,12 @@
 //!
 //! - `lib` opens a shared library; `extern fn` finds a function in it (or in
 //!   the process, if no library is named) and declares its C types.
-//! - An `extern fn` is compiled as a Rhom function whose body is the call
+//! - An `extern fn` is compiled as a Mira function whose body is the call
 //!   (`ast::ExprKind::CCall`), so it has a name, typed and generic entries
 //!   and error reports like any other function.
-//! - A Rhom function given where C expects a function pointer becomes a
+//! - A Mira function given where C expects a function pointer becomes a
 //!   trampoline: a small piece of machine code with the C signature, which
-//!   packs its arguments and calls `rhom_callback_run`.
+//!   packs its arguments and calls `mira_callback_run`.
 //!
 //! A pointer is a value with the tag `PTR`; its bits are the address. Where
 //! C wants a pointer, an array, an image, a vector or a matrix gives the
@@ -61,7 +61,7 @@ pub enum CType {
     F32,
     F64,
     Bool,
-    /// `char *`: a Rhom str is copied, with the zero byte that ends it.
+    /// `char *`: a Mira str is copied, with the zero byte that ends it.
     CStr,
     /// A pointer; to that struct, if it names one.
     Ptr(Option<Def>),
@@ -177,8 +177,8 @@ impl CType {
         }
     }
 
-    /// The Rhom type of a parameter or result with this C type, as an annotation.
-    pub fn rhom(&self) -> Option<&'static str> {
+    /// The Mira type of a parameter or result with this C type, as an annotation.
+    pub fn mira(&self) -> Option<&'static str> {
         match self {
             CType::I8 | CType::I16 | CType::I32 | CType::I64 | CType::U8 | CType::U16 | CType::U32 | CType::U64 => Some("int"),
             CType::F32 | CType::F64 => Some("float"),
@@ -351,8 +351,8 @@ impl CSig {
 #[cfg(all(not(target_arch = "wasm32"), not(feature = "compiler")))]
 /// Open a shared library. `name` is a path, or a name such as "SDL3", which
 /// is looked for as `libSDL3.dylib` or `libSDL3.so` in the directories of
-/// `RHOM_LIBRARY_PATH`, then beside the program and in its `lib`, then in
-/// those `RHOM_LIBRARY_PATH` held when rhom was built, then
+/// `MIRA_LIBRARY_PATH`, then beside the program and in its `lib`, then in
+/// those `MIRA_LIBRARY_PATH` held when mira was built, then
 /// wherever the system looks, then among the system's frameworks.
 pub fn open(name: &str) -> Result<usize, String> {
     open_found(name).map(|(handle, _)| handle)
@@ -366,11 +366,11 @@ pub fn open_found(name: &str) -> Result<(usize, String), String> {
         tries.push(name.to_string());
     } else {
         let files = [format!("lib{name}.dylib"), format!("lib{name}.so"), name.to_string()];
-        // The dev shell sets it to its SDL3 and wgpu; a rhom built there
+        // The dev shell sets it to its SDL3 and wgpu; a mira built there
         // keeps that, so one started outside it -- by an editor, from a plain
         // terminal -- finds them too.
-        let now = std::env::var("RHOM_LIBRARY_PATH").unwrap_or_default();
-        let built = option_env!("RHOM_LIBRARY_PATH").unwrap_or_default();
+        let now = std::env::var("MIRA_LIBRARY_PATH").unwrap_or_default();
+        let built = option_env!("MIRA_LIBRARY_PATH").unwrap_or_default();
         for dir in now.split(':').filter(|d| !d.is_empty()) {
             tries.extend(files.iter().map(|f| format!("{dir}/{f}")));
         }
@@ -427,7 +427,7 @@ pub struct Place {
 /// A str given for a `cstr`: a copy that ends in a zero byte. Anything else is passed on.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_cstr(tag: u64, bits: u64) -> Value {
+pub extern "C" fn mira_cstr(tag: u64, bits: u64) -> Value {
     let v = Value { tag, bits };
     if tag != STR {
         return v;
@@ -441,7 +441,7 @@ pub extern "C" fn rhom_cstr(tag: u64, bits: u64) -> Value {
 /// The address to give C for a value.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_address(tag: u64, bits: u64, place: *const Place, at: u64) -> Value {
+pub extern "C" fn mira_address(tag: u64, bits: u64, place: *const Place, at: u64) -> Value {
     let v = Value { tag, bits };
     let place = unsafe { &*place };
     pointer(match tag {
@@ -466,7 +466,7 @@ pub extern "C" fn rhom_address(tag: u64, bits: u64, place: *const Place, at: u64
 /// A new str with the text that C gave, or `none` for a null pointer.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_from_cstr(addr: u64) -> Value {
+pub extern "C" fn mira_from_cstr(addr: u64) -> Value {
     if addr == 0 {
         return Value::NONE;
     }
@@ -489,7 +489,7 @@ pub fn current() -> *const Jit {
     JIT.get()
 }
 
-/// A Rhom function that C may call, for as long as the image lives.
+/// A Mira function that C may call, for as long as the image lives.
 pub struct Callback {
     function: Value,
     sig: CSig,
@@ -502,7 +502,7 @@ static CALLBACKS: Mutex<Option<HashMap<(u64, usize), usize>>> = Mutex::new(None)
 /// The function pointer to give C for a value: a trampoline for a function, or a pointer as it is.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_callback(tag: u64, bits: u64, sig: *const CSig, place: *const Place, at: u64) -> Value {
+pub extern "C" fn mira_callback(tag: u64, bits: u64, sig: *const CSig, place: *const Place, at: u64) -> Value {
     let place = unsafe { &*place };
     match callback(Value { tag, bits }, sig, &format!("parameter `{}` of `{}`", place.param, place.function)) {
         Ok(addr) => pointer(addr),
@@ -585,7 +585,7 @@ fn pooled(callback: *const Callback, what: &str) -> Result<usize, (String, Optio
     let wanted = unsafe { &(*callback).sig };
     let found = pools.as_ref().and_then(|pools| Some((pools, pools.sigs.iter().position(|sig| *sig == wanted)?)));
     let Some((pools, kind)) = found else {
-        return Err((format!("{what} cannot be given a function in this built program"), Some("run the program with `rhom`, which can")));
+        return Err((format!("{what} cannot be given a function in this built program"), Some("run the program with `mira`, which can")));
     };
     for i in kind * POOL..(kind + 1) * POOL {
         let slot = unsafe { pools.slots.add(i) };
@@ -601,10 +601,10 @@ fn pooled(callback: *const Callback, what: &str) -> Result<usize, (String, Optio
 }
 
 #[cfg(feature = "compiler")]
-/// Compile the machine code that C calls: it puts each argument in a word and calls `rhom_callback_run`.
+/// Compile the machine code that C calls: it puts each argument in a word and calls `mira_callback_run`.
 fn trampoline(jit: &Jit, callback: *const Callback) -> Result<usize, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let name = format!("rhom_callback_{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let name = format!("mira_callback_{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let sig = unsafe { &(*callback).sig };
     unsafe {
         // ORC adopts the context, as in `Image::run`.
@@ -617,7 +617,7 @@ fn trampoline(jit: &Jit, callback: *const Callback) -> Result<usize, String> {
         let i64t = ctx.i64_type();
         let ptr_t = ctx.ptr_type(AddressSpace::default());
         trampoline_into(ctx, &module, &name, sig, |_| Ok(i64t.const_int(callback as u64, false)), |b| {
-            b.build_int_to_ptr(i64t.const_int(rhom_callback_run as *const () as u64, false), ptr_t, "run").map_err(|e| e.to_string())
+            b.build_int_to_ptr(i64t.const_int(mira_callback_run as *const () as u64, false), ptr_t, "run").map_err(|e| e.to_string())
         })?;
         jit.add(module, tsctx, &name)
     }
@@ -626,7 +626,7 @@ fn trampoline(jit: &Jit, callback: *const Callback) -> Result<usize, String> {
 #[cfg(feature = "compiler")]
 /// Write a trampoline for `sig` into a module. `callback` gives the code
 /// that finds the callback to run, as a word, and `run` the address of
-/// `rhom_callback_run`.
+/// `mira_callback_run`.
 pub fn trampoline_into<'c>(
     ctx: ContextRef<'c>,
     module: &inkwell::module::Module<'c>,
@@ -719,7 +719,7 @@ pub fn trampoline_into<'c>(
             (CType::F64, _) => b.build_return(Some(&b.build_bit_cast(result, ctx.f64_type(), "f").map_err(err)?)),
             (CType::CStr | CType::Ptr(_) | CType::Callback(_), _) => b.build_return(Some(&b.build_int_to_ptr(result, ptr_t, "p").map_err(err)?)),
             (CType::I64 | CType::U64, _) => b.build_return(Some(&result)),
-            // `rhom_callback_run` has extended it as its type says.
+            // `mira_callback_run` has extended it as its type says.
             _ => b.build_return(Some(&b.build_int_truncate(result, i32t, "r").map_err(err)?)),
         }
         .map_err(err)?;
@@ -734,7 +734,7 @@ unsafe fn from_c(ty: &CType, word: u64) -> Value {
         CType::F32 => Value::float(f32::from_bits(word as u32) as f64),
         CType::F64 => Value::float(f64::from_bits(word)),
         CType::Bool => Value::bool(word & 0xff != 0),
-        CType::CStr => rhom_from_cstr(word),
+        CType::CStr => mira_from_cstr(word),
         CType::Ptr(_) | CType::Callback(_) => pointer(word as usize),
         // The trampoline gives the address of the struct.
         CType::Struct(def) => cstruct::unpack(word as usize, def.0),
@@ -768,13 +768,13 @@ fn to_c(ty: &CType, v: Value) -> u64 {
     }
 }
 
-/// What a trampoline calls: run the Rhom function with the arguments that C passed.
+/// What a trampoline calls: run the Mira function with the arguments that C passed.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_callback_run(callback: *const Callback, words: *const u64, out: *mut u8) -> u64 {
+pub extern "C" fn mira_callback_run(callback: *const Callback, words: *const u64, out: *mut u8) -> u64 {
     let cb = unsafe { &*callback };
     // C may call from a thread that is not evaluating: one of its own, or
-    // this one after the Rhom code that gave the function has returned.
+    // this one after the Mira code that gave the function has returned.
     let evaluation = (!runtime::evaluating()).then(|| (enter_eval(cb.operators), enter(cb.jit)));
     let held = gc::Temp::new();
     let args: Vec<Value> = cb.sig.params.iter().enumerate().map(|(i, ty)| held.keep(unsafe { from_c(ty, *words.add(i)) })).collect();
@@ -783,7 +783,7 @@ pub extern "C" fn rhom_callback_run(callback: *const Callback, words: *const u64
         let error = take_error();
         if !error.broke && !error.interrupted {
             let (_, pos) = unpack(error.at);
-            eprintln!("rhom: a function that C called stopped with an error at line {}: {}", pos.line, error.msg);
+            eprintln!("mira: a function that C called stopped with an error at line {}: {}", pos.line, error.msg);
         }
         if let CType::Struct(def) = &cb.sig.ret {
             unsafe { std::ptr::write_bytes(out, 0, cstruct::layout(def.0).unwrap().size) };
@@ -791,7 +791,7 @@ pub extern "C" fn rhom_callback_run(callback: *const Callback, words: *const u64
         0
     } else if let CType::Struct(def) = &cb.sig.ret {
         if let Err(e) = cstruct::give_back(def.0, result, out) {
-            eprintln!("rhom: {e}");
+            eprintln!("mira: {e}");
             unsafe { std::ptr::write_bytes(out, 0, cstruct::layout(def.0).unwrap().size) };
         }
         0
@@ -806,7 +806,7 @@ pub extern "C" fn rhom_callback_run(callback: *const Callback, words: *const u64
     word
 }
 
-// Memory that C and Rhom share
+// Memory that C and Mira share
 
 pub unsafe fn address(name: &str, v: Value) -> Result<usize, Value> {
     match v.tag {
@@ -894,7 +894,7 @@ unsafe extern "C" fn builtin_free(_: *const Closure, _: u64, argv: *const Value)
             Value::NONE
         }
         NONE => Value::NONE,
-        _ => fail(format!("`free` needs a ptr that `alloc` gave, but it was given {}", Kind::of(p).a()), 0, Some("only memory from `alloc` is freed by hand; Rhom frees its own values by itself")),
+        _ => fail(format!("`free` needs a ptr that `alloc` gave, but it was given {}", Kind::of(p).a()), 0, Some("only memory from `alloc` is freed by hand; Mira frees its own values by itself")),
     }
 }
 
@@ -912,7 +912,7 @@ unsafe extern "C" fn builtin_offset(_: *const Closure, _: u64, argv: *const Valu
 
 unsafe extern "C" fn builtin_read_str(_: *const Closure, _: u64, argv: *const Value) -> Value {
     match address("read_str", *argv) {
-        Ok(p) => rhom_from_cstr(p as u64),
+        Ok(p) => mira_from_cstr(p as u64),
         Err(e) => e,
     }
 }

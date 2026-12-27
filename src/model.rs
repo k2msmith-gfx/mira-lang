@@ -106,7 +106,7 @@ fn int_array(xs: &[u32]) -> Value {
     Value::array(a)
 }
 
-/// A texture as a Rhom image, with red, green, blue and alpha from 0 to 1.
+/// A texture as a Mira image, with red, green, blue and alpha from 0 to 1.
 fn texture(data: &gltf::image::Data) -> Value {
     use gltf::image::Format::*;
     let (w, h) = (data.width as usize, data.height as usize);
@@ -161,7 +161,7 @@ unsafe extern "C" fn builtin_load_image(_: *const Closure, _: u64, argv: *const 
     let picture = match image::open(path) {
         Ok(picture) => picture,
         Err(image::ImageError::IoError(e)) if e.kind() == std::io::ErrorKind::NotFound => {
-            return fail(format!("there is no file {path}"), 0, Some("a name that does not start with `/` is looked for in the folder `rhom` was started in"))
+            return fail(format!("there is no file {path}"), 0, Some("a name that does not start with `/` is looked for in the folder `mira` was started in"))
         }
         Err(image::ImageError::Unsupported(_)) => {
             return fail(format!("{path} is not a kind of picture that `load_image` reads"), 0, Some("it reads .png, .jpg and .hdr files"))
@@ -287,7 +287,7 @@ fn trouble(path: &str, e: gltf::Error) -> Value {
     let (msg, hint) = match &e {
         Io(io) if io.kind() == std::io::ErrorKind::NotFound => (
             format!("there is no file {path}, or one of the files it names is missing"),
-            "a name that does not start with `/` is looked for in the folder `rhom` was started in; a .gltf file may also need its .bin file and textures beside it".to_string(),
+            "a name that does not start with `/` is looked for in the folder `mira` was started in; a .gltf file may also need its .bin file and textures beside it".to_string(),
         ),
         Io(io) => (format!("the model {path} cannot be read: {io}"), "check that the file can be opened".to_string()),
         Deserialize(_) | Validation(_) | Binary(_) | MissingBlob | BufferLength { .. } => (

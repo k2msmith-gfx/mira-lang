@@ -304,7 +304,7 @@ pub fn lex(src: &str) -> Result<Lexed, Diagnostic> {
                     .hint("a name must start with a letter; between a number and a name there must be a space or an operator"));
             }
             let tok = if float {
-                Tok::Float(text.parse().map_err(|_| fail("this is not a number Rhom can read"))?)
+                Tok::Float(text.parse().map_err(|_| fail("this is not a number Mira can read"))?)
             } else {
                 Tok::Int(text.parse().map_err(|_| {
                     fail("this whole number is too large for an int")
@@ -329,7 +329,7 @@ pub fn lex(src: &str) -> Result<Lexed, Diagnostic> {
                 .find(|s| s.chars().enumerate().all(|(k, ch)| b.get(i + k) == Some(&ch)));
             let Some(sym) = sym else {
                 let hint = match c {
-                    ';' => "Rhom has no semicolons: a statement ends at the end of its line",
+                    ';' => "Mira has no semicolons: a statement ends at the end of its line",
                     '#' => "a comment starts with `//`",
                     '&' => "\"and\" is written `&&`",
                     '|' => "\"or\" is written `||`",

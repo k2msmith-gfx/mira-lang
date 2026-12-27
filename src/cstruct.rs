@@ -1,6 +1,6 @@
 //! Structs as C lays them out, and as C passes them.
 //!
-//! A Rhom struct is a row of tagged values. A struct whose fields all have
+//! A Mira struct is a row of tagged values. A struct whose fields all have
 //! C types also has a C layout: sizes, offsets and padding as a C compiler
 //! would give the same declaration. Nothing is kept in that layout; a value
 //! is packed into it when it goes to C and unpacked when it comes back.
@@ -338,7 +338,7 @@ fn pack_field(p: &mut Packer, at: usize, def: &'static StructDef, i: usize, v: V
     Ok(())
 }
 
-/// The struct at an address, as a Rhom value.
+/// The struct at an address, as a Mira value.
 pub unsafe fn unpack(addr: usize, def: &'static StructDef) -> Value {
     let l = layout(def).expect("only a struct with a layout is read from C's memory");
     let mut fields = Vec::with_capacity(def.fields.len());
@@ -362,7 +362,7 @@ pub unsafe fn unpack(addr: usize, def: &'static StructDef) -> Value {
             CType::Bool => Value::bool(read!(u8) != 0),
             CType::Floats(n) => Value::floats(ty.tag(), std::slice::from_raw_parts(at as *const f32, *n as usize)),
             CType::Struct(inner) => unpack(at, inner.0),
-            CType::CStr => ffi::rhom_from_cstr(read!(u64)),
+            CType::CStr => ffi::mira_from_cstr(read!(u64)),
             CType::Ptr(_) | CType::Callback(_) => pointer(read!(usize)),
             CType::Void => Value::NONE,
         });
@@ -392,7 +392,7 @@ fn packed(p: Packer) -> Value {
 /// array of structs, becomes packed bytes; anything else is passed on.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_pack(tag: u64, bits: u64, place: *const Place, at: u64) -> Value {
+pub extern "C" fn mira_pack(tag: u64, bits: u64, place: *const Place, at: u64) -> Value {
     let v = Value { tag, bits };
     let place = unsafe { &*place };
     let what = || format!("parameter `{}` of `{}`", place.param, place.function);
@@ -419,11 +419,11 @@ pub extern "C" fn rhom_pack(tag: u64, bits: u64, place: *const Place, at: u64) -
 /// The struct that C returned or passed, read from where compiled code stored it.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_unpack(addr: u64, def: *const StructDef) -> Value {
+pub extern "C" fn mira_unpack(addr: u64, def: *const StructDef) -> Value {
     unsafe { unpack(addr as usize, &*def) }
 }
 
-/// A struct that a Rhom function returns to C: its bytes are written at
+/// A struct that a Mira function returns to C: its bytes are written at
 /// `out`. What its fields point at is kept until this thread's next such result.
 pub fn give_back(def: &'static StructDef, v: Value, out: *mut u8) -> Result<(), String> {
     thread_local! {

@@ -1,9 +1,9 @@
-# The Rhom book
+# The Mira book
 
-Rhom from the first prompt to a program of several modules that draws
+Mira from the first prompt to a program of several modules that draws
 with the graphics card and changes while it runs. It is written for
 someone who has programmed before, in Python, C, Java or the like, and has
-not seen Rhom.
+not seen Mira.
 
 ![A flock of coloured birds with trails, parting round a red hawk](images/16-flock.png)
 
@@ -42,14 +42,14 @@ same program, and later chapters pick up earlier ones.
 | 14 | [The graphics card](14-gpu.md) | the `gpu` and `math` packages, shaders, transforms | a triangle, a cube, a field of cubes |
 | 15 | [Macros](15-macros.md) | code that writes code: `quote`, holes, hygiene | `timed!`, `swap!`, a small test framework |
 | 16 | [A project: a flock](16-project.md) | planning a program and tuning it live | birds that flock, in a window |
-| 17 | [A program for the browser](17-wasm.md) | `rhom build`, WebAssembly, what a built program asks of its host | a Julia set on a web page |
-| 18 | [A program for your own machine](18-native.md) | `rhom build --native`, threads and C in a built program, handing a program on with its libraries | the flock as a program in a folder |
+| 17 | [A program for the browser](17-wasm.md) | `mira build`, WebAssembly, what a built program asks of its host | a Julia set on a web page |
+| 18 | [A program for your own machine](18-native.md) | `mira build --native`, threads and C in a built program, handing a program on with its libraries | the flock as a program in a folder |
 
 ## Appendices
 
-- [A. Rhom at a glance](a-glance.md): the whole language on a few pages.
+- [A. Mira at a glance](a-glance.md): the whole language on a few pages.
 - [B. Coming from another language](b-coming-from.md): Python, C, JavaScript
-  and Rust beside Rhom, and the habits that bite.
+  and Rust beside Mira, and the habits that bite.
 
 ## Reading it
 

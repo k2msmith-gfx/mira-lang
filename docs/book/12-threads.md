@@ -16,7 +16,7 @@ Apple M4 Pro, which has eight fast cores and four slower ones.
 ## The fractal as a module
 
 Every program in this chapter needs chapter 8's `escape` and colour table,
-so they are in a module, `fractal.rhom`, and the programs begin with
+so they are in a module, `fractal.mira`, and the programs begin with
 `import fractal` (chapter 10). It holds step 4 of chapter 8, with one
 change. `draw` drew every row in a loop; here the body of that loop is a
 function of its own:
@@ -43,7 +43,7 @@ are good at.
 
 `spawn(f)` starts a thread that calls the function `f`, and comes back at
 once with the thread. `join(t)` waits until thread `t` has finished
-(`spawn.rhom`):
+(`spawn.mira`):
 
 ```
 import fractal
@@ -106,7 +106,7 @@ Three things to see:
 ## More threads, and why they disappoint
 
 Two threads were nearly twice as fast. Twelve should be nearly twelve
-times. `bands.rhom` shares the picture among any number of threads, in
+times. `bands.mira` shares the picture among any number of threads, in
 bands as above:
 
 ```
@@ -177,7 +177,7 @@ you give them.** Pieces of equal size are not pieces of equal work.
 Dealing work out evenly is a problem that is solved once.
 `parallel_for(from, to, f)` calls `f(i)` for each int from `from` up to
 but not including `to`, on every core, and comes back when all the calls
-have finished. The whole of chapter 8's `draw` becomes (`rows.rhom`):
+have finished. The whole of chapter 8's `draw` becomes (`rows.mira`):
 
 ```
 fn draw(img, view, table) {
@@ -192,7 +192,7 @@ and the body made a function.
 
 The calls run in no particular order, and `pmap`, the same idea for an
 array, gives its results back in the order of the array whatever order
-they were worked out in (`order.rhom`):
+they were worked out in (`order.mira`):
 
 ```
 fn main() {
@@ -220,7 +220,7 @@ The first line is different on every run. The second never is. (The
 
 ### What the speed is for
 
-`rows.rhom` draws two pictures:
+`rows.mira` draws two pictures:
 
 ```
 /// Colours that go round the palette once every `period` counts, for a
@@ -255,7 +255,7 @@ the seahorse:  59 ms
 ```
 
 The whole set took 487 ms on one thread and takes 53 ms now: nine times,
-a little better than the best that `bands.rhom` managed by hand.
+a little better than the best that `bands.mira` managed by hand.
 
 The second picture is the reason to care. It is a piece of the plane
 0.00005 wide, and its points need up to five thousand turns each. This is
@@ -274,7 +274,7 @@ is one you can steer.
 Everything so far was safe for one reason: no two threads wrote to the
 same place. As soon as they do, the result depends on luck.
 
-`counter.rhom` asks how much of the picture is in the set. `inside_row`
+`counter.mira` asks how much of the picture is in the set. `inside_row`
 counts one row; the question is how to add the rows up.
 
 ```
@@ -365,8 +365,8 @@ The rules:
 - Writing to different pixels of an image, or different elements of an
   array, is safe.
 - Two threads changing the same variable, or the same element, or one
-  array's length with `push`, is not. Rhom does not stop you. Put a mutex
-  round it, as `order.rhom` did round its `push`, or arrange for each
+  array's length with `push`, is not. Mira does not stop you. Put a mutex
+  round it, as `order.mira` did round its `push`, or arrange for each
   thread to have its own.
 
 Prefer the last. A program with nothing shared has nothing to get wrong.
@@ -379,7 +379,7 @@ there is none yet. It is the way to hand work, or results, from one thread
 to another without sharing a variable.
 
 Here one thread looks for something and another reports it
-(`channels.rhom`). The points are just to the right of the tip of the
+(`channels.mira`). The points are just to the right of the tip of the
 set, at 0.25, each a hundred times nearer than the one before:
 
 ```
@@ -436,7 +436,7 @@ thread collects.
 
 ![One thread hands out tiles and collects pixels; workers do the tiles](figures/12-channel.svg)
 
-`tiles.rhom` cuts the picture into tiles of 160 by 160. A worker works a
+`tiles.mira` cuts the picture into tiles of 160 by 160. A worker works a
 tile out into an array of its own, which no other thread can see, and
 sends the array back:
 
@@ -535,7 +535,7 @@ to use.
 ## When a thread fails
 
 An error on another thread does not stop yours. It waits in the thread
-that failed, and `join` reports it. So a `try` round the `join` catches it (`errors.rhom`):
+that failed, and `join` reports it. So a `try` round the `join` catches it (`errors.mira`):
 
 ```
 fn risky(i) {
@@ -557,7 +557,7 @@ fn main() {
 ```
 
 ```
-rhom: a thread stopped with an error: row 7 cannot be drawn (`join` it to see where)
+mira: a thread stopped with an error: row 7 cannot be drawn (`join` it to see where)
 caught: the thread stopped with an error: row 7 cannot be drawn
 []
 [1, 4, 9]
@@ -605,7 +605,7 @@ It is a job for threads because it needs millions of random points, and a
 trap for threads because every one of them wants to add to the same grid
 of counts. A mutex round each addition would have twelve cores queueing
 for one lock. So nothing is shared. Each worker gets a grid of its own
-(`buddhabrot.rhom`):
+(`buddhabrot.mira`):
 
 ```
 /// One worker: `samples` random points, counted into a grid that no other
@@ -707,21 +707,21 @@ reason the last section gave. The picture is the same to the eye.
 
 ## Try it
 
-1. `in_turn` gave each thread every twelfth row. Give `bands.rhom` a
+1. `in_turn` gave each thread every twelfth row. Give `bands.mira` a
    third version in which the threads take rows from a channel of row
    numbers, as the tile workers take tiles, and add its column to the
    table. Is it better than `in_turn`?
-2. In `counter.rhom`, move the call of `inside_row` inside the function
+2. In `counter.mira`, move the call of `inside_row` inside the function
    given to `lock`. Time the program before and after.
-3. Make `tiles.rhom` print a line as each tile arrives, with the number
+3. Make `tiles.mira` print a line as each tile arrives, with the number
    of tiles still to come. Then change `size` to 40 and watch which
    worker does most.
-4. Change `LIMIT` in `buddhabrot.rhom` to 50 and then to 5000. The cloud
+4. Change `LIMIT` in `buddhabrot.mira` to 50 and then to 5000. The cloud
    changes shape: short paths and long ones light different parts. Put
    three runs into the red, green and blue of one picture.
 5. Remove the two cheap tests at the top of `leaves`. The picture should
    not change. What happens to the time, and why are those points the
    dear ones?
 
-Next: Rhom is not alone on the machine. How to call the C libraries that
+Next: Mira is not alone on the machine. How to call the C libraries that
 are already there, in [chapter 13, Calling C](13-c.md).

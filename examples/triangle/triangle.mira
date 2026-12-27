@@ -1,0 +1,285 @@
+// A triangle that turns, drawn by the graphics card through WebGPU, in an
+// SDL3 window. The packages `wgpu` and `sdl`, which come with Mira (lib/),
+// declare the C functions; package.mira beside this file says that this
+// program needs them.
+//
+//     mira run examples/triangle --serve 127.0.0.1:4005
+//
+// While it runs, send a new definition of `background` or `speed` from an
+// editor: the picture changes at the next frame. Esc closes the window.
+//
+// This is WebGPU with nothing between: every description written out.
+// examples/cube does more with less, through the package `gpu`.
+//
+// It has been run on a Mac. `window_source` also has the lines for Linux,
+// under Wayland and under X11, but those have never been run.
+
+import sdl
+import wgpu
+
+// The program for the graphics card, in WGSL. `turn` is the angle, which
+// `frame` below writes before each picture.
+let shader = """
+    @group(0) @binding(0) var<uniform> turn: vec4f;
+
+    struct Corner {
+        @builtin(position) at: vec4f,
+        @location(0) colour: vec3f,
+    }
+
+    @vertex fn corner(@builtin(vertex_index) i: u32) -> Corner {
+        var places = array<vec2f, 3>(vec2f(0.0, 0.7), vec2f(-0.6, -0.5), vec2f(0.6, -0.5));
+        var colours = array<vec3f, 3>(vec3f(1.0, 0.3, 0.2), vec3f(0.2, 0.9, 0.4), vec3f(0.2, 0.4, 1.0));
+        let c = cos(turn.x);
+        let s = sin(turn.x);
+        let p = places[i];
+        return Corner(vec4f(p.x * c - p.y * s, p.x * s + p.y * c, 0.0, 1.0), colours[i]);
+    }
+
+    @fragment fn pixel(corner: Corner) -> @location(0) vec4f {
+        return vec4f(corner.colour, 1.0);
+    }
+    """
+
+/// The colour behind the triangle.
+fn background(time) {
+    wgpu.WGPUColor(r: 0.05, g: 0.05, b: 0.08 + 0.04 * sin(time), a: 1.0)
+}
+
+fn speed() { 1.0 }
+
+var closing = false
+var adapter = none
+var device = none
+
+struct Gpu { instance, surface, device, queue, format, pipeline, turn, bindings }
+
+fn on_key(key) {
+    if key == sdl.SDL_SCANCODE_ESCAPE { closing = true }
+}
+
+fn events(event) {
+    while sdl.SDL_PollEvent(event) {
+        let kind = read_i32(event, 0)
+        if kind == sdl.SDL_EVENT_QUIT || kind == sdl.SDL_EVENT_WINDOW_CLOSE_REQUESTED { closing = true }
+        if kind == sdl.SDL_EVENT_KEY_DOWN { on_key(read_i32(event, 6)) }
+    }
+}
+
+// WebGPU reports a mistake, such as one in the shader, by calling this.
+// WebGPU reports a mistake by calling this, at once, and what it then
+// hands back cannot be used. `refused` is how `frame` knows.
+var refused = false
+// The same mistake comes back with every picture; it is printed once.
+var last_error = ""
+
+fn on_error(device, kind, message, a, b) {
+    refused = true
+    let text = wgpu.wgpu_text(message)
+    if text != last_error { print("WebGPU: " ++ text) }
+    last_error = text
+}
+
+// The Metal view that SDL puts in the window, on a Mac.
+var metal = none
+
+/// What SDL must be told when it makes the window: on a Mac, that Metal will
+/// draw in it.
+fn window_flags() {
+    if sdl.SDL_GetCurrentVideoDriver() == "cocoa" {
+        sdl.SDL_WINDOW_METAL + sdl.SDL_WINDOW_HIGH_PIXEL_DENSITY
+    } else {
+        sdl.SDL_WINDOW_HIGH_PIXEL_DENSITY
+    }
+}
+
+/// The window as WebGPU wants it described, which differs from system to
+/// system; none if the system is not one of these.
+fn window_source(window) {
+    let driver = sdl.SDL_GetCurrentVideoDriver()
+    if driver == "cocoa" {
+        metal = sdl.SDL_Metal_CreateView(window)
+        return wgpu.WGPUSurfaceSourceMetalLayer(layer: sdl.SDL_Metal_GetLayer(metal))
+    }
+    // UNTESTED: the two Linux cases are written from SDL's and WebGPU's
+    // headers and have never been run.
+    let properties = sdl.SDL_GetWindowProperties(window)
+    if driver == "wayland" {
+        return wgpu.WGPUSurfaceSourceWaylandSurface(
+            display: sdl.SDL_GetPointerProperty(properties, "SDL.window.wayland.display", none),
+            surface: sdl.SDL_GetPointerProperty(properties, "SDL.window.wayland.surface", none))
+    }
+    if driver == "x11" {
+        return wgpu.WGPUSurfaceSourceXlibWindow(
+            display: sdl.SDL_GetPointerProperty(properties, "SDL.window.x11.display", none),
+            window: sdl.SDL_GetNumberProperty(properties, "SDL.window.x11.window", 0))
+    }
+    none
+}
+
+/// Everything that is made once: the device, the surface of the window, and the
+/// pipeline.
+fn start(source, width, height) {
+    // Every field of a WebGPU struct has a default, so only the ones that matter are named.
+    let instance = wgpu.wgpuCreateInstance(none)
+    let surface = wgpu.wgpuInstanceCreateSurface(instance, wgpu.WGPUSurfaceDescriptor(nextInChain: source))
+
+    // The adapter is the graphics card, and the device is this program's
+    // use of it. WebGPU hands each one to a function.
+    let now = wgpu.WGPUCallbackMode_AllowProcessEvents
+    wgpu.wgpuInstanceRequestAdapter(instance,
+        wgpu.WGPURequestAdapterOptions(powerPreference: wgpu.WGPUPowerPreference_HighPerformance, compatibleSurface: surface),
+        wgpu.WGPURequestAdapterCallbackInfo(mode: now, callback: fn(status, found, message, a, b) { adapter = found }))
+    if adapter == none { return none }
+    wgpu.wgpuAdapterRequestDevice(adapter,
+        wgpu.WGPUDeviceDescriptor(uncapturedErrorCallbackInfo: wgpu.WGPUUncapturedErrorCallbackInfo(callback: on_error)),
+        wgpu.WGPURequestDeviceCallbackInfo(mode: now, callback: fn(status, made, message, a, b) { device = made }))
+    if device == none { return none }
+
+    // WebGPU fills in what the surface can do: the first format is the one it prefers.
+    let can = alloc(size_of(wgpu.WGPUSurfaceCapabilities))
+    wgpu.wgpuSurfaceGetCapabilities(surface, adapter, can)
+    let format = read_i32(read_struct(can, wgpu.WGPUSurfaceCapabilities, 0).formats, 0)
+    wgpu.wgpuSurfaceCapabilitiesFreeMembers(read_struct(can, wgpu.WGPUSurfaceCapabilities, 0))
+    free(can)
+    wgpu.wgpuSurfaceConfigure(surface, wgpu.WGPUSurfaceConfiguration(
+        device: device,
+        format: format,
+        usage: wgpu.WGPUTextureUsage_RenderAttachment,
+        width: width,
+        height: height,
+        presentMode: wgpu.WGPUPresentMode_Fifo))
+
+    let code = wgpu.wgpuDeviceCreateShaderModule(device, wgpu.WGPUShaderModuleDescriptor(
+        nextInChain: wgpu.WGPUShaderSourceWGSL(code: wgpu.wgpu_view(shader))))
+    let pipeline = wgpu.wgpuDeviceCreateRenderPipeline(device, wgpu.WGPURenderPipelineDescriptor(
+        vertex: wgpu.WGPUVertexState(module: code, entryPoint: wgpu.wgpu_view("corner")),
+        primitive: wgpu.WGPUPrimitiveState(topology: wgpu.WGPUPrimitiveTopology_TriangleList),
+        fragment: wgpu.WGPUFragmentState(
+            module: code,
+            entryPoint: wgpu.wgpu_view("pixel"),
+            targetCount: 1,
+            targets: wgpu.WGPUColorTargetState(format: format))))
+    wgpu.wgpuShaderModuleRelease(code)
+
+    // Sixteen bytes on the card for `turn`, and the binding that shows them to the shader.
+    let turn = wgpu.wgpuDeviceCreateBuffer(device, wgpu.WGPUBufferDescriptor(
+        usage: wgpu.WGPUBufferUsage_Uniform + wgpu.WGPUBufferUsage_CopyDst,
+        size: 16))
+    let layout = wgpu.wgpuRenderPipelineGetBindGroupLayout(pipeline, 0)
+    let bindings = wgpu.wgpuDeviceCreateBindGroup(device, wgpu.WGPUBindGroupDescriptor(
+        layout: layout,
+        entryCount: 1,
+        entries: wgpu.WGPUBindGroupEntry(binding: 0, buffer: turn, size: 16)))
+    wgpu.wgpuBindGroupLayoutRelease(layout)
+
+    Gpu(instance, surface, device, wgpu.wgpuDeviceGetQueue(device), format, pipeline, turn, bindings)
+}
+
+/// Draw one picture and show it.
+fn frame(gpu, time, scratch) {
+    write_f32(scratch, 0, time * speed())
+    wgpu.wgpuQueueWriteBuffer(gpu.queue, gpu.turn, 0, scratch, 16)
+
+    // The texture of the window that this picture goes into.
+    let current = offset(scratch, 16)
+    wgpu.wgpuSurfaceGetCurrentTexture(gpu.surface, current)
+    let target = read_struct(current, wgpu.WGPUSurfaceTexture, 0)
+    if target.status > wgpu.WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal { return false }
+    let view = wgpu.wgpuTextureCreateView(target.texture, none)
+
+    let encoder = wgpu.wgpuDeviceCreateCommandEncoder(gpu.device, none)
+    let pass = wgpu.wgpuCommandEncoderBeginRenderPass(encoder, wgpu.WGPURenderPassDescriptor(
+        colorAttachmentCount: 1,
+        colorAttachments: wgpu.WGPURenderPassColorAttachment(
+            view: view,
+            loadOp: wgpu.WGPULoadOp_Clear,
+            storeOp: wgpu.WGPUStoreOp_Store,
+            clearValue: background(time))))
+    wgpu.wgpuRenderPassEncoderSetPipeline(pass, gpu.pipeline)
+    wgpu.wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.bindings, 0, none)
+    wgpu.wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0)
+    wgpu.wgpuRenderPassEncoderEnd(pass)
+    wgpu.wgpuRenderPassEncoderRelease(pass)
+
+    // The commands go to the card as a list of one. WebGPU checks them as
+    // they are finished; commands it refused would end the program if they
+    // were sent, so then this picture is left out and the next one tried.
+    let commands = offset(scratch, 48)
+    refused = false
+    let command = wgpu.wgpuCommandEncoderFinish(encoder, none)
+    if !refused {
+        write_ptr(commands, 0, command)
+        wgpu.wgpuQueueSubmit(gpu.queue, 1, commands)
+        wgpu.wgpuSurfacePresent(gpu.surface)
+        last_error = ""
+    }
+
+    wgpu.wgpuCommandBufferRelease(command)
+    wgpu.wgpuCommandEncoderRelease(encoder)
+    wgpu.wgpuTextureViewRelease(view)
+    wgpu.wgpuTextureRelease(target.texture)
+    true
+}
+
+/// Open the window and draw until it is closed: `run()`. Given a number,
+/// `run(60)`, it stops after that many frames.
+fn run(frames: int? = none) {
+    if !sdl.SDL_Init(sdl.SDL_INIT_VIDEO) { return "SDL would not start: " ++ sdl.SDL_GetError() }
+    let window = sdl.SDL_CreateWindow("Mira", 640, 480, window_flags())
+    if window == none {
+        let why = sdl.SDL_GetError()
+        sdl.SDL_Quit()
+        return "the window could not be opened: " ++ why
+    }
+    let source = window_source(window)
+    if source == none {
+        let driver = sdl.SDL_GetCurrentVideoDriver()
+        sdl.SDL_Quit()
+        return "this example does not know how to give a window of the kind \"" ++ driver ++ "\" to WebGPU"
+    }
+    let scratch = alloc(128)
+    sdl.SDL_GetWindowSizeInPixels(window, scratch, offset(scratch, 4))
+    let gpu = start(source, read_i32(scratch, 0), read_i32(scratch, 1))
+    if gpu == none {
+        sdl.SDL_Quit()
+        return "WebGPU found no graphics card to draw with"
+    }
+    let event = alloc(128)
+
+    var drawn = 0
+    var since = sdl.SDL_GetTicks()
+    let began = since
+    closing = false
+    while !closing && (frames == none || drawn < frames) {
+        frame(gpu, (sdl.SDL_GetTicks() - began) / 1000.0, scratch)
+        events(event)
+        drawn = drawn + 1
+        if drawn % 60 == 0 {
+            let now = sdl.SDL_GetTicks()
+            sdl.SDL_SetWindowTitle(window, "Mira: " ++ str(round(60000 / (now - since))) ++ " frames a second")
+            since = now
+        }
+    }
+
+    free(event)
+    free(scratch)
+    wgpu.wgpuBindGroupRelease(gpu.bindings)
+    wgpu.wgpuBufferRelease(gpu.turn)
+    wgpu.wgpuRenderPipelineRelease(gpu.pipeline)
+    wgpu.wgpuSurfaceUnconfigure(gpu.surface)
+    wgpu.wgpuQueueRelease(gpu.queue)
+    wgpu.wgpuDeviceRelease(gpu.device)
+    wgpu.wgpuAdapterRelease(adapter)
+    wgpu.wgpuSurfaceRelease(gpu.surface)
+    wgpu.wgpuInstanceRelease(gpu.instance)
+    if metal != none { sdl.SDL_Metal_DestroyView(metal) }
+    metal = none
+    sdl.close_window(window)
+    sdl.SDL_Quit()
+    drawn
+}
+
+fn main() {
+    run()
+}

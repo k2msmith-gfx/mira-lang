@@ -1,5 +1,5 @@
 {
-  description = "Rhom development shell";
+  description = "Mira development shell";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
@@ -31,15 +31,15 @@
             pkg-config
             rust-analyzer
             cargo-nextest
-            # `rhom build --wasm`: wasm-ld links a program with the runtime,
+            # `mira build --wasm`: wasm-ld links a program with the runtime,
             # and wasmtime runs the result in the tests.
             llvm.lld
             wasmtime
           ];
 
-          # Where `lib sdl = "SDL3"` in a Rhom program finds C libraries
-          # (lib/sdl/sdl.rhom and lib/wgpu/wgpu.rhom).
-          RHOM_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.sdl3 pkgs.wgpu-native ];
+          # Where `lib sdl = "SDL3"` in a Mira program finds C libraries
+          # (lib/sdl/sdl.mira and lib/wgpu/wgpu.mira).
+          MIRA_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.sdl3 pkgs.wgpu-native ];
 
           LLVM_SYS_211_PREFIX = "${llvm.llvm.dev}";
           LIBRARY_PATH = pkgs.lib.makeLibraryPath llvmLinkLibs;

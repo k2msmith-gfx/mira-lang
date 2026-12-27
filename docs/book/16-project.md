@@ -16,15 +16,15 @@ and follows three rules. The flock is what happens when they all do.
 The whole program is in `examples/book/16-project/flock`.
 
 ```
-$ rhom run examples/book/16-project/flock -- picture     # writes flock.png
-$ rhom run examples/book/16-project/flock                # opens a window
+$ mira run examples/book/16-project/flock -- picture     # writes flock.png
+$ mira run examples/book/16-project/flock                # opens a window
 ```
 
 ## The plan
 
 Before any code, decide what the parts are and which part knows what.
 
-![flock.rhom imports picture, tools and window; picture and window import boids; picture uses sketch and window uses gpu and math](figures/16-modules.svg)
+![flock.mira imports picture, tools and window; picture and window import boids; picture uses sketch and window uses gpu and math](figures/16-modules.svg)
 
 - **`boids`** is the flock: where each boid is, and the rules. It draws
   nothing and knows nothing of windows. Everything hard is here, and all
@@ -42,13 +42,13 @@ gives an order of work. Get `boids` right with a picture first, since a
 picture can be looked at for as long as you like. Open a window last.
 
 The package file names what is needed, one package of ours and two of
-Rhom's:
+Mira's:
 
 ```
 package(
     name: "flock",
     version: "0.1.0",
-    main: "flock.rhom",
+    main: "flock.mira",
     needs: ["gpu", "math", "../../10-modules/sketch"])
 ```
 
@@ -230,7 +230,7 @@ pub fn order(flock: [Boid]) -> float {
 }
 ```
 
-At the prompt, in a directory with a copy of `boids.rhom`:
+At the prompt, in a directory with a copy of `boids.mira`:
 
 ```
 main> import boids { Thing, scatter, step, order }
@@ -263,7 +263,7 @@ module that tries gets an error with the way out:
 
 ```
 error: `boids.` names something in the module `boids`, and only that module can assign to its variables
-  at window.rhom:73:5
+  at window.mira:73:5
   73 |     boids.half_width = gpu.aspect()
      |     ^
   hint: call a function of `boids` that changes it
@@ -274,7 +274,7 @@ the window needs to set.
 
 ## A still picture
 
-`picture.rhom` is short, because `sketch` does the drawing.
+`picture.mira` is short, because `sketch` does the drawing.
 
 ```
 import sketch { Canvas, Pen, disc, line }
@@ -337,7 +337,7 @@ variable, and would be handed the value of the block after it had run,
 with nothing left to time. `start` and `result` are the quote's own
 names, so they cannot collide with anything in the code around the call.
 
-`flock.rhom` uses it for the still picture:
+`flock.mira` uses it for the still picture:
 
 ```
 import sketch { canvas, save }
@@ -367,7 +367,7 @@ fn still() {
 ```
 
 ```
-$ rhom run examples/book/16-project/flock -- picture
+$ mira run examples/book/16-project/flock -- picture
 240 boids, 600 steps at 0.73 ms each; order 0.19
 ```
 
@@ -379,7 +379,7 @@ sixtieth of a second for a far bigger flock.
 
 ## A window
 
-`window.rhom` draws the same flock with the `gpu` package of chapter 14.
+`window.mira` draws the same flock with the `gpu` package of chapter 14.
 A boid is a dart of two triangles, drawn once for each boid with a matrix
 that puts it in its place.
 
@@ -438,7 +438,7 @@ while gpu.running() && (frames == none || gpu.frame() < frames) {
         gpu.end()
     }
     if gpu.frame() % 60 == 0 {
-        gpu.title("Rhom: {flock.len} boids, {spent / 60:.2} ms a step, order {order(flock):.2}")
+        gpu.title("Mira: {flock.len} boids, {spent / 60:.2} ms a step, order {order(flock):.2}")
         spent = 0.0
     }
 }
@@ -459,9 +459,9 @@ one and it opens round the hawk and closes behind it.
 
 ## Tuning it live
 
-This is the part the whole design was for. Open `flock.rhom` in rayed and
+This is the part the whole design was for. Open `flock.mira` in rayed and
 start the program with Run (`SPC m r r`), as in chapter 11. The window
-opens and the flock flies. Open `boids.rhom` beside it. Now, with the
+opens and the flock flies. Open `boids.mira` beside it. Now, with the
 window still open:
 
 - **Change a rule.** In the `Rules` struct, make `align` `6.0`, put the
@@ -473,7 +473,7 @@ window still open:
   circle instead of something to reach, and send it. `step` calls
   `from_thing` through its name, so the next step uses the new one. No
   boid loses its place.
-- **Change the drawing.** In `window.rhom`, give `dart` another shape, or
+- **Change the drawing.** In `window.mira`, give `dart` another shape, or
   make `place` scale a boid by its speed, and send it.
 - **Add a field.** Give `Boid` a field with a default, `age: float = 0.0`,
   and send the struct. The boids that are flying are brought over to the
@@ -510,11 +510,11 @@ The exercises are bigger this time. Each is a small project.
 5. **Record it.** `gpu.capture()` gives a frame as an image. Save one
    every second frame, numbered, and you have the frames of a film.
 6. **Three dimensions.** Make `at` and `going` `vec3`. Surprisingly little
-   of `boids.rhom` changes; `window.rhom` needs a camera from chapter 14.
+   of `boids.mira` changes; `window.mira` needs a camera from chapter 14.
 
 ## Next
 
 The flock lives in an image on your machine. The last two chapters
-build programs into files that run without `rhom`: first for a web page,
+build programs into files that run without `mira`: first for a web page,
 in [A program for the browser](17-wasm.md), and then for your own
 machine, flock and all.

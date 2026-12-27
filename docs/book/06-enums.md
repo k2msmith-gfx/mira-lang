@@ -11,14 +11,14 @@ differentiate. The chapter ends with values that may be missing.
 
 Every program in this chapter draws, and copying the canvas into each
 file would be silly. So chapter 5's canvas is now in a file of its own,
-`canvas.rhom`, and each program begins:
+`canvas.mira`, and each program begins:
 
 ```
 import canvas { Canvas, Pen, canvas, disc, line, outline, polygon, save }
 ```
 
-That loads `canvas.rhom` from the same directory and brings in the names
-in the braces. In `canvas.rhom` those names are marked `pub`, for public:
+That loads `canvas.mira` from the same directory and brings in the names
+in the braces. In `canvas.mira` those names are marked `pub`, for public:
 
 ```
 pub struct Canvas {
@@ -102,7 +102,7 @@ fn area(s: Shape) -> float {
 
 ```
 error: this `match` does not handle every kind of `Shape`: `Nothing` is missing
-  at e9.rhom:3:5
+  at e9.mira:3:5
   3 |     match s {
     |     ^
   hint: add an arm for each, as in `Nothing => ...`, or end with `_ => ...` for the rest
@@ -170,7 +170,7 @@ fn main() {
 
 ```
 $ cd examples/book/06-enums
-$ rhom shapes.rhom
+$ mira shapes.mira
 15 shapes
 Disc(vec2(1.4, 0.6), 0.22, vec3(0.98, 0.78, 0.2))
 ```
@@ -180,7 +180,7 @@ Disc(vec2(1.4, 0.6), 0.22, vec3(0.98, 0.78, 0.2))
 ## Shapes from shapes
 
 Because a shape is data, a function can take one and give back another.
-`shapes2.rhom` adds two:
+`shapes2.mira` adds two:
 
 ```
 /// The shape s, moved by a vector.
@@ -236,7 +236,7 @@ while you work on it. Take the line out and every run plants a new wood.
 
 ## Formulas as trees
 
-Here is an enum that has nothing to do with drawing, in `expr.rhom`:
+Here is an enum that has nothing to do with drawing, in `expr.mira`:
 
 ```
 enum Expr {
@@ -344,7 +344,7 @@ fn tidy(e: Expr) -> Expr {
 - Matching on a tuple is the way to look at two values at once.
 
 ```
-$ rhom expr.rhom
+$ mira expr.mira
 f(x)  = (sin(2.0 * x) + 0.25 * x)
 slope = (cos(2.0 * x) * (0.0 * x + 2.0 * 1.0) + (0.0 * x + 0.25 * 1.0))
 tidy  = (cos(2.0 * x) * 2.0 + 0.25)
@@ -395,7 +395,7 @@ tells you what to write:
 
 ```
 error: this is none, not a Node, so it has no field `value`
-  at e10.rhom:4:12
+  at e10.mira:4:12
   4 |     print(n.value)
     |            ^
   hint: it is a `Node?`, which may be none; check it first, as in `if x != none { ... }`
@@ -428,7 +428,7 @@ fn depth(n: Node?) -> int {
 
 `[int]()` is an empty array of ints. Any type can be optional: `int?`,
 `str?`, `[float]?`. And `match` has a pattern for it, as in
-`optional.rhom`:
+`optional.mira`:
 
 ```
 /// One more than the number in the text, if it is a number.
@@ -442,11 +442,11 @@ fn next(text: str) -> int? {
 
 The arm `n` is a name, so it fits whatever is left, which here is an int.
 
-`tree.rhom` puts fourteen random numbers in a tree, prints them in order,
+`tree.mira` puts fourteen random numbers in a tree, prints them in order,
 and draws the tree with a `draw` that recurses as the others do:
 
 ```
-$ rhom tree.rhom
+$ mira tree.mira
 [3, 17, 19, 21, 40, 47, 50, 53, 56, 62, 71, 90, 92, 97]
 depth 5; has 50: true
 ```
@@ -455,7 +455,7 @@ depth 5; has 50: true
 
 ## Try it
 
-1. Add a kind `Ring(centre, radius, pen)` to `Shape` in `shapes.rhom`.
+1. Add a kind `Ring(centre, radius, pen)` to `Shape` in `shapes.mira`.
    Read the compiler's error, then fix `draw`. Why did `count` not
    complain?
 2. Write `recoloured(s, f)`, which gives the shape with every colour

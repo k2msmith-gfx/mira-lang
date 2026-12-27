@@ -11,9 +11,9 @@ each corner, then a cube that turns in front of a camera, then a field of
 eighty-one cubes that rise and fall in a wave while you move around them
 with the mouse. At the end you will save what the card drew as a picture.
 
-Two packages that come with Rhom do the work: `gpu`, which opens a window
+Two packages that come with Mira do the work: `gpu`, which opens a window
 and draws in it, and `math`, which makes the matrices. Both are written in
-Rhom, on top of the C libraries SDL3 and WebGPU, in the way chapter 13
+Mira, on top of the C libraries SDL3 and WebGPU, in the way chapter 13
 showed. The programs are in `examples/book/14-gpu`.
 
 ## How a card draws
@@ -32,17 +32,17 @@ Four words carry the whole chapter.
   "what colour is this pixel?".
 - A **pipeline** is a shader made ready to draw, together with how a
   vertex's row of numbers divides up.
-- A **uniform** is a value your Rhom program sets, which every corner and
+- A **uniform** is a value your Mira program sets, which every corner and
   every pixel of a draw can read: a matrix, a colour, the time.
 
-Shaders are not written in Rhom. They are written in WGSL, WebGPU's shader
+Shaders are not written in Mira. They are written in WGSL, WebGPU's shader
 language, and given to `gpu` as text. You need very little of it, and it
-will look familiar: it has `vec3f` where Rhom has `vec3`, statements end
+will look familiar: it has `vec3f` where Mira has `vec3`, statements end
 in `;`, and types are not optional.
 
 ## A triangle
 
-Here is all of `triangle.rhom` that matters:
+Here is all of `triangle.mira` that matters:
 
 ```
 import gpu
@@ -67,7 +67,7 @@ let corners = [
 let background = vec4(0.012, 0.014, 0.022, 1)
 
 fn run(frames: int? = none) {
-    if !gpu.open("Rhom: a triangle", 640, 480) { return 0 }
+    if !gpu.open("Mira: a triangle", 640, 480) { return 0 }
     let pipeline = gpu.pipeline(shader, attributes: [3])
     let triangle = gpu.mesh(corners)
     while gpu.running() && (frames == none || gpu.frame() < frames) {
@@ -83,12 +83,12 @@ fn run(frames: int? = none) {
 ```
 
 ```
-$ rhom examples/book/14-gpu/triangle.rhom
+$ mira examples/book/14-gpu/triangle.mira
 ```
 
 ![An orange triangle](images/14-triangle.png)
 
-The first run takes a few seconds before the window appears, while Rhom
+The first run takes a few seconds before the window appears, while Mira
 compiles the parts of `gpu` and WebGPU that the program uses. Esc closes
 the window.
 
@@ -104,7 +104,7 @@ quotes).
 - The fragment function returns a colour as red, green, blue and alpha.
   This one gives every pixel the same orange.
 
-Then the Rhom side:
+Then the Mira side:
 
 - `gpu.open(title, width, height)` opens the window and gets the card
   ready. It is false if it could not, having printed why.
@@ -134,7 +134,7 @@ will put that right.
 
 ### When the shader is wrong
 
-A mistake in WGSL is found by WebGPU, not by Rhom, when the pipeline is
+A mistake in WGSL is found by WebGPU, not by Mira, when the pipeline is
 made. Leave out a `;` and you get this, and `gpu.pipeline` returns `none`:
 
 ```
@@ -170,7 +170,7 @@ stays open and empty while you fix the shader.
 ## A square: shared corners, and a colour at each
 
 A square is two triangles. Written as six vertices, two of its corners
-would be there twice. Instead `square.rhom` lists the four corners once
+would be there twice. Instead `square.mira` lists the four corners once
 and then names them by number:
 
 ```
@@ -240,13 +240,13 @@ job becomes one multiplication.
 
 ### The order of a chain
 
-Rhom's matrices follow the usual convention of graphics: the vector stands
+Mira's matrices follow the usual convention of graphics: the vector stands
 on the right, so the matrix nearest to it reaches it first. A chain reads
 from right to left.
 
 ![Scale, then turn, then move; and what happens in another order](figures/14-transform-order.svg)
 
-You can see it in numbers without opening a window. `order.rhom` follows
+You can see it in numbers without opening a window. `order.mira` follows
 one corner, `(1, 0, 0)`, through a chain:
 
 ```
@@ -265,7 +265,7 @@ show(math.transform_point3(turn * move * scale, corner))
 ```
 
 ```
-$ rhom examples/book/14-gpu/order.rhom
+$ mira examples/book/14-gpu/order.mira
 vec3(0.50, 0.00, 0.00)
 vec3(0.00, 0.50, 0.00)
 vec3(3.00, 0.50, 0.00)
@@ -299,7 +299,7 @@ right, y up, z towards you.
 
 ### The cube
 
-`cube.rhom` has one function for each of the three steps:
+`cube.mira` has one function for each of the three steps:
 
 ```
 /// Model: where the cube is in the world. The last matrix reaches the cube
@@ -333,7 +333,7 @@ fn projection() {
 ### Uniforms
 
 The matrix changes with every picture, so it cannot be part of the mesh.
-It is a uniform. On the Rhom side it is a struct; in the shader, a struct
+It is a uniform. On the Mira side it is a struct; in the shader, a struct
 with the same fields in the same order:
 
 ```
@@ -375,7 +375,7 @@ to `@binding(0)`; a second uniform in the list would be `@binding(1)`.
 `gpu.write` sends the struct's bytes as C lays them out (chapter 13), and
 the shader reads them as WGSL lays them out. For `mat4`, `vec4` and `f32`
 fields the two agree. For `vec3` they do not: C packs a `vec3` into 12
-bytes, while WGSL starts every `vec3f` on a multiple of 16. `order.rhom`
+bytes, while WGSL starts every `vec3f` on a multiple of 16. `order.mira`
 shows the difference in size:
 
 ```
@@ -431,7 +431,7 @@ drawn there is. A nearer triangle replaces a further one whatever order
 they are drawn in.
 
 ```
-$ rhom examples/book/14-gpu/cube.rhom
+$ mira examples/book/14-gpu/cube.mira
 ```
 
 ![The cube, each corner the colour of its position](images/14-cube.png)
@@ -467,7 +467,7 @@ it.
 
 One mesh can be drawn many times in a picture, each time somewhere else.
 What differs between the draws is the uniform, so each cube needs a
-uniform of its own. `field.rhom` makes eighty-one:
+uniform of its own. `field.mira` makes eighty-one:
 
 ```
 let pipeline = gpu.pipeline(shader, attributes: [3], uniforms: [gpu.uniform(size_of(Scene))], cull: true)
@@ -502,7 +502,7 @@ if gpu.begin(clear: background) {
 }
 ```
 
-Where a cube stands is ordinary Rhom, with the chain in the order you now
+Where a cube stands is ordinary Mira, with the chain in the order you now
 expect, small first and then moved:
 
 ```
@@ -536,7 +536,7 @@ higher it is on its own cube, which is enough to tell the faces apart.
 ```
 
 ```
-$ rhom examples/book/14-gpu/field.rhom
+$ mira examples/book/14-gpu/field.mira
 ```
 
 ![Eighty-one cubes in a wave, blue in the troughs and orange on the crests](images/14-field.png)
@@ -593,7 +593,7 @@ Every picture in this chapter was made that way. Each example takes a
 number of pictures to draw, and saves the last:
 
 ```
-$ rhom examples/book/14-gpu/field.rhom 70
+$ mira examples/book/14-gpu/field.mira 70
 drew 70 pictures
 ```
 
@@ -615,7 +615,7 @@ compare two of them in a test.
   see-through things, `lines: true` to draw lines, not triangles, and
   `depth: false` to turn the depth buffer off. `gpu.draw` takes
   `instances: n` for a shader that places copies itself.
-- **All of WebGPU.** `gpu` is about a thousand lines of Rhom over the
+- **All of WebGPU.** `gpu` is about a thousand lines of Mira over the
   package `wgpu`, which declares every function of WebGPU with its C name.
   `gpu.device()` and `gpu.queue()` hand you what those functions need.
   `examples/triangle` draws one triangle with no help from `gpu`, to show
@@ -630,23 +630,23 @@ compare two of them in a test.
   the second.
 - `projection * view * model` takes a corner from the mesh to the window.
   A chain of matrices reads right to left: `move * turn * scale`.
-- A uniform carries values from Rhom to the shader for a draw. Its struct
+- A uniform carries values from Mira to the shader for a draw. Its struct
   has `mat4`, `vec4` and `f32` fields only.
 - `gpu.key`, `gpu.mouse`, `gpu.button`, `gpu.wheel`, `gpu.time` and
   `gpu.step` are the input and the clock. `gpu.capture` is the picture.
 
 ## Try it
 
-1. In `triangle.rhom`, add a fourth number to each corner and
+1. In `triangle.mira`, add a fourth number to each corner and
    `attributes: [3, 1]`, and use it in the shader as the corner's
    brightness.
-2. In `square.rhom`, change the indices to `[0, 1, 3,  1, 2, 3]`. The
+2. In `square.mira`, change the indices to `[0, 1, 3,  1, 2, 3]`. The
    square is the same shape. Why do its colours change?
-3. In `cube.rhom`, swap the chain in `model` to turn after moving, with a
+3. In `cube.mira`, swap the chain in `model` to turn after moving, with a
    move of `vec3(2, 0, 0)`. Predict what you will see before you run it.
-4. Give `cube.rhom` a second cube: one more uniform, `gpu.bindings`, and
+4. Give `cube.mira` a second cube: one more uniform, `gpu.bindings`, and
    a `model2` that keeps it circling the first.
-5. In `field.rhom`, pass the time to the shader in `tint.w` and use it to
+5. In `field.mira`, pass the time to the shader in `tint.w` and use it to
    make the cubes shimmer. Then make `side` 25 and watch the title for the
    frame rate: add `gpu.title` with the frames a second, as the plasma
    had.

@@ -1,18 +1,18 @@
 [package]
-name = "rhom"
+name = "mira"
 version = "0.1.0"
 edition = "2021"
-description = "The Rhom language: compiler, live image and REPL"
+description = "The Mira language: compiler, live image and REPL"
 
-# The runtime alone, as a library: what a program built with `rhom build` is
+# The runtime alone, as a library: what a program built with `mira build` is
 # linked with. It is built without the feature `compiler` (see src/built.rs),
 # for wasm and for this machine, by build.rs; with the feature it is empty.
 [lib]
-name = "rhom_runtime"
+name = "mira_runtime"
 path = "src/built.rs"
 
 [[bin]]
-name = "rhom"
+name = "mira"
 path = "src/main.rs"
 required-features = ["compiler"]
 

@@ -1,5 +1,5 @@
 //! Prints what glam gives for the inputs that the test `math_agrees_with_glam`
-//! gives to Rhom's package `math`. Its output is kept as lib/math/glam.txt.
+//! gives to Mira's package `math`. Its output is kept as lib/math/glam.txt.
 //!
 //! To make that file again: put this file in a new cargo project as
 //! src/main.rs, with `glam = "0.30"` as a dependency, and run

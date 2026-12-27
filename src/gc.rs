@@ -41,12 +41,12 @@ pub const COLLECT: u32 = 2;
 /// the cache: at 32 MB a program that makes many short strings ran twice as slowly.
 const MINIMUM: usize = 4 << 20;
 
-/// `RHOM_GC_EVERY` (bytes) asks for a collection each time that much has
+/// `MIRA_GC_EVERY` (bytes) asks for a collection each time that much has
 /// been allocated, however much is in use. A small number collects at almost
 /// every safe point, which is how the collector is tested.
 fn every() -> Option<usize> {
     static EVERY: OnceLock<Option<usize>> = OnceLock::new();
-    *EVERY.get_or_init(|| std::env::var("RHOM_GC_EVERY").ok().and_then(|s| s.parse().ok()))
+    *EVERY.get_or_init(|| std::env::var("MIRA_GC_EVERY").ok().and_then(|s| s.parse().ok()))
 }
 
 fn minimum() -> usize {

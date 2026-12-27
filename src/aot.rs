@@ -1,5 +1,5 @@
 //! What an image keeps while it compiles a program to be built ahead of time
-//! (`rhom build`).
+//! (`mira build`).
 //!
 //! Such an image runs the program's forms as any image does, to learn what
 //! they define. Its compiler works a little differently (`Codegen` is given

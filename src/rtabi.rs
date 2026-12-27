@@ -20,87 +20,87 @@
 macro_rules! runtime_functions {
     ($with:ident) => {
         $with! {
-            rhom_frames in crate::runtime ();
-            rhom_restart_wanted in crate::runtime (w);
-            rhom_again in crate::runtime (w w w);
-            rhom_safepoint in crate::runtime ();
-            rhom_binary in crate::runtime (w v v);
-            rhom_bad_shift in crate::runtime (w w);
-            rhom_int_overflow in crate::runtime (w w w);
-            rhom_division_by_zero in crate::runtime (w);
-            rhom_unary in crate::runtime (w v);
-            rhom_global_set in crate::runtime (w v);
-            rhom_global_assign in crate::runtime (w v w);
-            rhom_unbound in crate::runtime (w w);
-            rhom_method in crate::runtime (w w w w);
-            rhom_not_callable in crate::runtime (v w);
-            rhom_not_bool in crate::runtime (v w);
-            rhom_arity in crate::runtime (w w w);
-            rhom_expected in crate::runtime (v w w);
-            rhom_expected_array in crate::runtime (v w w w);
-            rhom_expected_struct in crate::runtime (v w w w);
-            rhom_expected_maybe in crate::runtime (v w w w);
-            rhom_was_none in crate::runtime (w w w);
-            rhom_none_field in crate::runtime (w w w);
-            rhom_instance in crate::runtime (v w);
-            rhom_bad_substitute in crate::runtime (v w w);
-            rhom_tuple in crate::runtime (w w);
-            rhom_tuple_items in crate::runtime (v w);
-            rhom_no_match in crate::runtime (v w);
-            rhom_no_fit in crate::runtime (v w);
-            rhom_closure in crate::runtime (w w w w w w w);
-            rhom_box in crate::runtime (v);
-            rhom_define in crate::runtime (w v w);
-            rhom_make_named in crate::runtime (v w w w);
-            rhom_default in crate::runtime (w w);
-            rhom_define_struct in crate::runtime (w w w);
-            rhom_try_begin in crate::runtime ();
-            rhom_try_end in crate::runtime (w);
-            rhom_try_caught in crate::runtime (w);
-            rhom_define_unit in crate::runtime (w w);
-            rhom_define_enum in crate::runtime (w w);
-            rhom_struct in crate::runtime (w w);
-            rhom_field in crate::runtime (v w w);
-            rhom_with in crate::runtime (w w v);
-            rhom_with_named in crate::runtime (v w v w);
-            rhom_str_concat in crate::runtime (w w);
-            rhom_int_str in crate::runtime (w);
-            rhom_float_str in crate::runtime (w);
-            rhom_floats in crate::graphics (w w);
-            rhom_is_array in crate::graphics (v w);
-            rhom_array in crate::graphics (w w w);
-            rhom_array_filled in crate::graphics (w w v v);
-            rhom_out_of_range in crate::graphics (w w w);
-            rhom_pixel_get in crate::graphics (w w w w w);
-            rhom_pixel_set in crate::graphics (w w w w w);
-            rhom_zero_step in crate::graphics (w);
-            rhom_for_start in crate::graphics (v w);
-            rhom_for_length in crate::graphics (v w);
-            rhom_for_item in crate::graphics (v w);
-            rhom_is_map in crate::map (v w);
-            rhom_map in crate::map (w w w);
-            rhom_map_get in crate::map (w v);
-            rhom_map_set in crate::map (w v v);
-            rhom_random in crate::random ();
-            rhom_random_int in crate::random (w w);
-            rhom_str_len in crate::text (w);
-            rhom_str_chars in crate::text (w);
-            rhom_cstr in crate::ffi (w w);
-            rhom_address in crate::ffi (w w w w);
-            rhom_from_cstr in crate::ffi (w);
-            rhom_callback in crate::ffi (w w w w w);
-            rhom_pack in crate::cstruct (w w w w);
-            rhom_unpack in crate::cstruct (w w);
+            mira_frames in crate::runtime ();
+            mira_restart_wanted in crate::runtime (w);
+            mira_again in crate::runtime (w w w);
+            mira_safepoint in crate::runtime ();
+            mira_binary in crate::runtime (w v v);
+            mira_bad_shift in crate::runtime (w w);
+            mira_int_overflow in crate::runtime (w w w);
+            mira_division_by_zero in crate::runtime (w);
+            mira_unary in crate::runtime (w v);
+            mira_global_set in crate::runtime (w v);
+            mira_global_assign in crate::runtime (w v w);
+            mira_unbound in crate::runtime (w w);
+            mira_method in crate::runtime (w w w w);
+            mira_not_callable in crate::runtime (v w);
+            mira_not_bool in crate::runtime (v w);
+            mira_arity in crate::runtime (w w w);
+            mira_expected in crate::runtime (v w w);
+            mira_expected_array in crate::runtime (v w w w);
+            mira_expected_struct in crate::runtime (v w w w);
+            mira_expected_maybe in crate::runtime (v w w w);
+            mira_was_none in crate::runtime (w w w);
+            mira_none_field in crate::runtime (w w w);
+            mira_instance in crate::runtime (v w);
+            mira_bad_substitute in crate::runtime (v w w);
+            mira_tuple in crate::runtime (w w);
+            mira_tuple_items in crate::runtime (v w);
+            mira_no_match in crate::runtime (v w);
+            mira_no_fit in crate::runtime (v w);
+            mira_closure in crate::runtime (w w w w w w w);
+            mira_box in crate::runtime (v);
+            mira_define in crate::runtime (w v w);
+            mira_make_named in crate::runtime (v w w w);
+            mira_default in crate::runtime (w w);
+            mira_define_struct in crate::runtime (w w w);
+            mira_try_begin in crate::runtime ();
+            mira_try_end in crate::runtime (w);
+            mira_try_caught in crate::runtime (w);
+            mira_define_unit in crate::runtime (w w);
+            mira_define_enum in crate::runtime (w w);
+            mira_struct in crate::runtime (w w);
+            mira_field in crate::runtime (v w w);
+            mira_with in crate::runtime (w w v);
+            mira_with_named in crate::runtime (v w v w);
+            mira_str_concat in crate::runtime (w w);
+            mira_int_str in crate::runtime (w);
+            mira_float_str in crate::runtime (w);
+            mira_floats in crate::graphics (w w);
+            mira_is_array in crate::graphics (v w);
+            mira_array in crate::graphics (w w w);
+            mira_array_filled in crate::graphics (w w v v);
+            mira_out_of_range in crate::graphics (w w w);
+            mira_pixel_get in crate::graphics (w w w w w);
+            mira_pixel_set in crate::graphics (w w w w w);
+            mira_zero_step in crate::graphics (w);
+            mira_for_start in crate::graphics (v w);
+            mira_for_length in crate::graphics (v w);
+            mira_for_item in crate::graphics (v w);
+            mira_is_map in crate::map (v w);
+            mira_map in crate::map (w w w);
+            mira_map_get in crate::map (w v);
+            mira_map_set in crate::map (w v v);
+            mira_random in crate::random ();
+            mira_random_int in crate::random (w w);
+            mira_str_len in crate::text (w);
+            mira_str_chars in crate::text (w);
+            mira_cstr in crate::ffi (w w);
+            mira_address in crate::ffi (w w w w);
+            mira_from_cstr in crate::ffi (w);
+            mira_callback in crate::ffi (w w w w w);
+            mira_pack in crate::cstruct (w w w w);
+            mira_unpack in crate::cstruct (w w);
         }
     };
 }
 
 /// The name compiled code knows the safe point flag by (`runtime::SAFEPOINT`).
-pub const SAFEPOINT_FLAG: &str = "rhom_safepoint_flag";
+pub const SAFEPOINT_FLAG: &str = "mira_safepoint_flag";
 
 /// The name of the table that holds the address of each object that
 /// compiled code refers to (`frozen`): one 64-bit word for each.
-pub const OBJECTS: &str = "rhom_objects";
+pub const OBJECTS: &str = "mira_objects";
 
 #[cfg(feature = "compiler")]
 macro_rules! addresses {
@@ -118,7 +118,7 @@ runtime_functions!(addresses);
 /// The name of the function at an address, if compiled code may call it.
 ///
 /// This asks that a runtime function has one address, the same wherever it
-/// is taken. An optimised build of `rhom` gives a small function a copy for
+/// is taken. An optimised build of `mira` gives a small function a copy for
 /// each part of the compiler that mentions it, so each is `#[inline(never)]`.
 #[cfg(feature = "compiler")]
 pub fn name_of(addr: usize) -> Option<&'static str> {

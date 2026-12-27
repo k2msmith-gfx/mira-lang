@@ -176,7 +176,7 @@ pub fn builtins() -> Vec<Entry> {
         ("write_file", "fn write_file(path, text)", "Write text to a file, replacing what it held. End each line with `\\n`.", 2, builtin_write_file),
         ("append_file", "fn append_file(path, text)", "Add text to the end of a file, making the file if it is not there.", 2, builtin_append_file),
         ("lines", "fn lines(text)", "The lines of some text, as an array of strs, without their line breaks.", 1, builtin_lines),
-        ("args", "fn args()", "What was written after the program's file on the command line, as an array of strs: for `rhom run app.rhom a b`, `[\"a\", \"b\"]`.", 0, builtin_args),
+        ("args", "fn args()", "What was written after the program's file on the command line, as an array of strs: for `mira run app.mira a b`, `[\"a\", \"b\"]`.", 0, builtin_args),
         ("env", "fn env(name)", "The value of an environment variable, such as `env(\"HOME\")`, or `none` if it is not set.", 1, builtin_env),
         ("ord", "fn ord(c)", "The number of a char: `ord('a')` is 97.", 1, builtin_ord),
         ("chr", "fn chr(n)", "The char with a number: `chr(97)` is 'a'.", 1, builtin_chr),

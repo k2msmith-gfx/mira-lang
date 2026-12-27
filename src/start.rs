@@ -3,9 +3,9 @@
 //! The build links the program's code with this runtime and with four
 //! things it writes itself (`link`):
 //!
-//! - `rhom_snapshot`, the description of what the code refers to (`frozen`);
-//! - `rhom_objects`, the table the code reads their addresses from;
-//! - `rhom_entries`, the entry of each piece of code, in the order the
+//! - `mira_snapshot`, the description of what the code refers to (`frozen`);
+//! - `mira_objects`, the table the code reads their addresses from;
+//! - `mira_entries`, the entry of each piece of code, in the order the
 //!   pieces ran in the image that built the program;
 //! - their lengths.
 //!
@@ -21,11 +21,11 @@ use crate::runtime::{self, take_error, Raised};
 use crate::value::{Code, Value, ERROR, FN};
 
 extern "C" {
-    static rhom_snapshot: [u8; 0];
-    static rhom_snapshot_len: u64;
-    static rhom_entries: [Option<Code>; 0];
-    static rhom_entries_len: u64;
-    static mut rhom_objects: [u64; 0];
+    static mira_snapshot: [u8; 0];
+    static mira_snapshot_len: u64;
+    static mira_entries: [Option<Code>; 0];
+    static mira_entries_len: u64;
+    static mut mira_objects: [u64; 0];
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -37,8 +37,8 @@ extern "C" {
 // The trampolines the build wrote, through which C calls the program's functions (`ffi::Pools`).
 #[cfg(not(target_arch = "wasm32"))]
 extern "C" {
-    static mut rhom_callback_slots: [u64; 0];
-    static rhom_callback_code: [usize; 0];
+    static mut mira_callback_slots: [u64; 0];
+    static mira_callback_code: [usize; 0];
 }
 
 /// Open the program's libraries and find its C functions, as the image did
@@ -50,7 +50,7 @@ fn foreign(snapshot: &Snapshot, thawed: &crate::frozen::Thawed, table: &mut [u64
     for (name, found) in &snapshot.libs {
         // Where a library of that name is now, or else where it was when the program was built.
         let handle = ffi::open(name).or_else(|tried| ffi::open(found).map_err(|_| tried)).map_err(|tried| {
-            format!("error: the library \"{name}\" was not found\n  hint: {tried}; put it beside the program, or add its directory to RHOM_LIBRARY_PATH")
+            format!("error: the library \"{name}\" was not found\n  hint: {tried}; put it beside the program, or add its directory to MIRA_LIBRARY_PATH")
         })?;
         handles.push(handle);
     }
@@ -66,8 +66,8 @@ fn foreign(snapshot: &Snapshot, thawed: &crate::frozen::Thawed, table: &mut [u64
     }
     ffi::set_pools(ffi::Pools {
         sigs: thawed.callbacks.clone(),
-        slots: std::ptr::addr_of_mut!(rhom_callback_slots) as *mut u64,
-        code: std::ptr::addr_of!(rhom_callback_code) as *const usize,
+        slots: std::ptr::addr_of_mut!(mira_callback_slots) as *mut u64,
+        code: std::ptr::addr_of!(mira_callback_code) as *const usize,
     });
     Ok(())
 }
@@ -117,7 +117,7 @@ impl Program {
 }
 
 fn run() -> Result<(), String> {
-    let bytes = unsafe { std::slice::from_raw_parts(std::ptr::addr_of!(rhom_snapshot) as *const u8, rhom_snapshot_len as usize) };
+    let bytes = unsafe { std::slice::from_raw_parts(std::ptr::addr_of!(mira_snapshot) as *const u8, mira_snapshot_len as usize) };
     let snapshot = Snapshot::from_bytes(bytes)?;
     let prelude = crate::prelude::build();
     let made = prelude.made();
@@ -125,11 +125,11 @@ fn run() -> Result<(), String> {
     let operators: &'static runtime::Operators = Box::leak(Box::new(prelude.operators));
     let thawed = thaw(&snapshot, &made);
     names.extend(thawed.names.iter().cloned());
-    let table = unsafe { std::slice::from_raw_parts_mut(std::ptr::addr_of_mut!(rhom_objects) as *mut u64, thawed.table.len()) };
+    let table = unsafe { std::slice::from_raw_parts_mut(std::ptr::addr_of_mut!(mira_objects) as *mut u64, thawed.table.len()) };
     table.copy_from_slice(&thawed.table);
     #[cfg(not(target_arch = "wasm32"))]
     foreign(&snapshot, &thawed, table)?;
-    let entries = unsafe { std::slice::from_raw_parts(std::ptr::addr_of!(rhom_entries) as *const Option<Code>, rhom_entries_len as usize) };
+    let entries = unsafe { std::slice::from_raw_parts(std::ptr::addr_of!(mira_entries) as *const Option<Code>, mira_entries_len as usize) };
     let program = Program { sources: snapshot.sources, names };
 
     // What follows the program's name on its command line: `args()` gives it.

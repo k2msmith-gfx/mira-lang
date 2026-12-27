@@ -553,7 +553,7 @@ impl StructDef {
             .iter()
             .zip(&self.c)
             .map(|((name, ty), c)| match c {
-                // A C type that Rhom holds as something wider, or as any value, is shown as it was written.
+                // A C type that Mira holds as something wider, or as any value, is shown as it was written.
                 Some(c) if !matches!(c, crate::ffi::CType::Floats(_) | crate::ffi::CType::I64 | crate::ffi::CType::F64) && c.name() != ty.name() => format!("{name}: {}", c.name()),
                 _ if *ty == Ty::Any => name.clone(),
                 _ => format!("{name}: {}", ty.name()),

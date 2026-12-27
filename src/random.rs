@@ -86,14 +86,14 @@ fn between(low: i64, high: i64) -> i64 {
 /// `random()` in typed code.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_random() -> Value {
+pub extern "C" fn mira_random() -> Value {
     Value::float(unit())
 }
 
 /// `random(a, b)` of two ints in typed code; an error if `a > b`.
 #[inline(never)]
 #[cfg_attr(not(target_arch = "wasm32"), no_mangle)]
-pub extern "C" fn rhom_random_int(low: u64, high: u64) -> Value {
+pub extern "C" fn mira_random_int(low: u64, high: u64) -> Value {
     let (low, high) = (low as i64, high as i64);
     if low > high {
         return backwards(Value::int(low), Value::int(high));
@@ -113,7 +113,7 @@ unsafe extern "C" fn builtin_random(_: *const Closure, argc: u64, argv: *const V
     let args = if argc == 0 { &[][..] } else { std::slice::from_raw_parts(argv, argc as usize) };
     match args {
         [] => Value::float(unit()),
-        [a, b] if a.tag == INT && b.tag == INT => rhom_random_int(a.bits, b.bits),
+        [a, b] if a.tag == INT && b.tag == INT => mira_random_int(a.bits, b.bits),
         [a, b] if matches!(a.tag, INT | FLOAT) && matches!(b.tag, INT | FLOAT) => {
             let number = |v: &Value| if v.tag == INT { v.bits as i64 as f64 } else { f64::from_bits(v.bits) };
             let (low, high) = (number(a), number(b));
