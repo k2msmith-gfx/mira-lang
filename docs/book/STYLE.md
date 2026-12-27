@@ -16,7 +16,9 @@ Notes for whoever adds to or repairs a chapter.
 - The reader has programmed before, in Python, C, Java or the like. Do not
   explain what a loop is; do say what Mira does differently.
 - No ray tracing and no path tracing, in text or examples: the students
-  write those themselves. No ray-sphere intersection, no BVH.
+  write those themselves. No ray-sphere intersection, no BVH. The same
+  goes for `examples/`, `lib/` and `tests/`: nothing in the repository is
+  a ray tracer or a part of one.
 - Every listing is in a file under `examples/book` and has been run. Output
   shown in the text is pasted from a real run, never written from memory.
   `docs/design.md` describes some things that are not built (a range as a

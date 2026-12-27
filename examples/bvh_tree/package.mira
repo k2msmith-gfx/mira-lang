@@ -1,6 +1,0 @@
-// A bounding volume hierarchy as a tree of structs, compared with the package `bvh`.
-package(
-    name: "bvh_tree",
-    version: "0.1.0",
-    main: "bvh_tree.mira",
-    needs: ["gltf", "../bvh", "../pathtrace"])

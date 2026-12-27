@@ -103,10 +103,10 @@ fn a_gpu_example_sent_over_swank_opens_its_window() {
 
     // A program with its own SDL loop is stopped too: it reads the quit
     // event pushed to SDL's queue, as it would its close button's.
-    let file = format!("{root}/examples/window.mira");
+    let file = format!("{root}/examples/book/13-c/plasma.mira");
     let loaded = c.eval(&std::fs::read_to_string(&file).unwrap(), "", &file, 6);
-    assert!(loaded.starts_with("(:return (:ok (:values (\"main\") :module \"window\")) 6)"), "{loaded}");
-    c.send("(:emacs-rex (MIRA::EVAL \"run()\" \"window\" \"<test>\") \"main\" :REPL-THREAD 7)");
+    assert!(loaded.starts_with("(:return (:ok (:values (\"main\") :module \"plasma\")) 6)"), "{loaded}");
+    c.send("(:emacs-rex (MIRA::EVAL \"run()\" \"plasma\" \"<test>\") \"main\" :REPL-THREAD 7)");
     std::thread::sleep(Duration::from_millis(1500));
     c.send("(:emacs-rex (MIRA::STOP-WINDOWS) \"main\" T 8)");
     let mut answers = Vec::new();

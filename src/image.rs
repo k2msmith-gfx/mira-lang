@@ -3514,19 +3514,19 @@ let t = Node(1, Node(2, Node(3)), Node(4))
     }
 
     #[test]
-    fn the_ray_tracer_is_edited_while_it_draws() {
+    fn a_picture_is_edited_while_it_draws() {
         let (_turn, image) = image();
         let image = Arc::new(image);
-        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/raytracer.mira");
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/live_picture.mira");
         let module = image.load_program(&example).unwrap();
         let ok = |src: &str| match image.eval_in(src, "t", &module) {
             Ok(text) => text.unwrap_or_default(),
             Err(d) => format!("error: {}", d.msg),
         };
-        // One frame: sky at the top, the red sphere in the middle, its shadow darker than the ground beside it.
-        assert_eq!(ok("let img = image(120, 80)\nrender(scene(), img, 0.8)\nlet sky_pixel = img[60, 2]\nlet ball = img[60, 38]\n(sky_pixel.b > sky_pixel.r, ball.r > ball.g + 0.1, img[44, 52].g < img[20, 75].g - 0.2)"), "(true, true, true)");
+        // One frame: blue at the top, the red disc in the middle, the ground greener at the bottom than at the top.
+        assert_eq!(ok("let img = image(120, 80)\nrender(scene(), img, 0.8)\nlet top = img[60, 2]\nlet disc = img[60, 38]\n(top.b > top.r, disc.r > disc.g + 0.1, img[5, 75].g > img[5, 2].g + 0.1)"), "(true, true, true)");
         // A loop that draws frame after frame, and shows the top-left pixel of each.
-        image.eval_in("var corner = vec4(0)\nvar frames = 0\nfn draw() {\n let img = image(60, 40)\n let spheres = scene()\n loop {\n  render(spheres, img, frames * 0.1)\n  corner = img[0, 0]\n  frames = frames + 1\n }\n}", "t", &module).unwrap();
+        image.eval_in("var corner = vec4(0)\nvar frames = 0\nfn draw() {\n let img = image(60, 40)\n let discs = scene()\n loop {\n  render(discs, img, frames * 0.1)\n  corner = img[0, 0]\n  frames = frames + 1\n }\n}", "t", &module).unwrap();
         let drawing = {
             let (image, module) = (image.clone(), module.clone());
             std::thread::spawn(move || image.eval_in("draw()", "t", &module).unwrap_err())
@@ -3541,8 +3541,8 @@ let t = Node(1, Node(2, Node(3)), Node(4))
             panic!("never true: {what}");
         };
         wait_for("frames > 2 && corner.b > corner.r");
-        // The sky is given a new definition while the loop draws: the frames that follow are red.
-        image.eval_in("fn sky(dir: vec3) -> vec3 { vec3(1, 0, 0) }", "t", &module).unwrap();
+        // The ground is given a new definition while the loop draws: the frames that follow are red.
+        image.eval_in("fn ground(p: vec2) -> vec3 { vec3(1, 0, 0) }", "t", &module).unwrap();
         wait_for("corner == vec4(1, 0, 0, 1)");
         runtime::interrupt();
         assert!(drawing.join().unwrap().interrupted);

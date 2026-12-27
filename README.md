@@ -302,13 +302,9 @@ Helmet, a glTF sample model with textures. [examples/triangle](examples/triangle
 the graphics card, through WebGPU, in an SDL3 window. It has been run on a Mac;
 the lines for Linux (Wayland and X11) are written but have never been run.
 
-[examples/window.mira](examples/window.mira) opens an SDL3 window and draws the
-ray tracer in it at 60 frames a second, the rate of the screen; functions redefined from an
-editor change the picture in the open window.
-
-[examples/raytracer.mira](examples/raytracer.mira) draws spheres with shadows
-and mirrors, 480 by 320 in about 4 ms on eight cores, and can be edited while
-it draws.
+[examples/book/13-c/plasma.mira](examples/book/13-c/plasma.mira) opens an SDL3
+window and draws a moving picture in it, worked out on every core; functions
+redefined from an editor change the picture in the open window.
 
 Not yet: slices, protection against two threads
 changing the same array (use a `mutex`), C
@@ -322,8 +318,7 @@ cargo test
 cargo run                # the REPL; ,help lists its commands
 cargo run -- file.mira   # load a file and call main()
 cargo run -- -e '1 + 2'
-cargo run --release -- examples/raytracer.mira   # writes target/renders/raytracer.png
-cargo run --release -- examples/window.mira      # opens a window; Esc closes it
+cargo run --release -- examples/book/13-c/plasma.mira   # opens a window; Esc closes it
 cargo run --release -- run examples/cube         # a package: a cube, with `gpu` and `math`
 cargo run --release -- run examples/triangle     # a triangle, with WebGPU's own functions
 cargo run -- --break file.mira   # break prompt on an error, also without a terminal
