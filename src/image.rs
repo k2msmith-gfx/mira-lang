@@ -1526,14 +1526,24 @@ impl Image {
         if let Err(d) = self.settle(&words(src)) {
             return (Vec::new(), Some(d));
         }
+        // An `in` form means that what follows it is another module's.
+        let home = module.clone();
+        if !forms.iter().any(|f| matches!(bare(f).kind, ExprKind::In(_))) {
+            self.state().globals.expect_functions(&home, &forms);
+        }
         let mut printed = Vec::new();
+        let mut failed = None;
         for form in &forms {
             match self.eval_form(form, source, module, false) {
                 Ok(text) => printed.push(text),
-                Err(d) => return (printed, Some(d)),
+                Err(d) => {
+                    failed = Some(d);
+                    break;
+                }
             }
         }
-        (printed, None)
+        self.state().globals.forget_functions(&home);
+        (printed, failed)
     }
 
     /// Evaluate a source text in a module and return what its last form
@@ -1846,6 +1856,9 @@ impl Image {
         for (i, form) in forms.iter().enumerate() {
             waits[i] = waits[i] && !defined_names(form).iter().any(|name| now.contains(name));
         }
+        if !moves {
+            self.state().globals.expect_functions(module, &forms);
+        }
         let mut at = 0;
         while at < forms.len() && failure.is_none() {
             let mut end = at + 1;
@@ -1882,6 +1895,7 @@ impl Image {
             at = end;
         }
         let mut state = self.state();
+        state.globals.forget_functions(module);
         let m = state.globals.module(module);
         m.loading = false;
         match failure {
@@ -2116,6 +2130,31 @@ pub(crate) mod tests {
         // A name given a value that is not a function is no longer callable.
         image.eval("let size = 3", "t").unwrap();
         assert_eq!(result(&image, "user(10)"), "error: this is an int, and only a function can be called");
+    }
+
+    #[test]
+    fn a_call_above_the_definition_is_typed() {
+        let (_guard, image) = image();
+        // `far` is defined below its caller; the call must behave as if it were above.
+        image.eval("fn near(x: float) -> float { far(x, 2) }\nfn far(x: float, n: int) -> float { if n == 0 { x } else { far(x + 1, n - 1) } }", "t").unwrap();
+        assert_eq!(result(&image, "near(3)"), "5.0");
+        image.eval("fn far(x: float, n: int) -> float { x * n }", "t").unwrap();
+        assert_eq!(result(&image, "near(3)"), "6.0");
+        // With another signature the call goes through the name.
+        image.eval("fn far(x: float, n: int) -> any { x * 100 }", "t").unwrap();
+        assert_eq!(result(&image, "near(3)"), "300.0");
+        // Several definitions are chosen from when the call runs.
+        assert_eq!(result(&image, "fn both(x: int) -> str { kind(x) ++ kind(\"s\") }\nfn kind(x: int) -> str { \"int\" }\nfn kind(x: str) -> str { \"str\" }\nboth(1)"), "\"intstr\"");
+        // Defaults and wrong arguments are as before.
+        assert_eq!(result(&image, "fn asks() -> int { gives(1) }\nfn gives(a: int, b: int = 5) -> int { a + b }\nasks()"), "6");
+        assert!(report_in(&image, "fn bad(x: int) -> int { wants(x) }\nfn wants(s: str) -> int { 1 }\nbad(3)").contains("argument 1 of `wants` must be a str"));
+    }
+
+    #[test]
+    fn a_local_that_is_only_read_is_kept() {
+        // Each value is reachable only through a local that never changes, while others are made.
+        let src = "struct P { name: str, xs: [int] }\nfn make(i: int) -> P { P(\"made{i}\", [i, 1]) }\nfn show(p: P) -> str {\n gc()\n \"{p.name}:{p.xs[0]} \"\n}\nfn f() {\n var arr = [make(1), make(2)]\n var out = \"\"\n for p in arr {\n if arr.len == 2 { arr[1] = make(9) }\n arr = [make(0)]\n gc()\n out = out ++ show(p) ++ p.name ++ \";\"\n }\n var t = (make(6), [make(7)])\n let (a, b) = t\n t = (make(0), [make(0)])\n gc()\n out ++ show(a) ++ show(b[0]) ++ a.name\n}\nf()";
+        assert_eq!(run(src), "\"made1:1 made1;made9:9 made9;made6:6 made7:7 made6\"");
     }
 
     #[test]

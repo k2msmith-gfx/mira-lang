@@ -5,9 +5,11 @@
 //!
 //! Every function is compiled twice over:
 //!
-//! - a typed entry `(closure, params...) -> { failed, result }`, which holds
-//!   the function's code. A parameter or result with a type annotation is an
-//!   unboxed machine value here; one without is an `any`, the pair `{ tag, bits }`.
+//! - a typed entry `(closure, frames, params...) -> { failed, result }`, which
+//!   holds the function's code. `frames` is where the thread's list of frame
+//!   records begins; a caller has it at hand, so only the generic entry asks.
+//!   A parameter or result with a type annotation is an unboxed machine value
+//!   here; one without is an `any`, the pair `{ tag, bits }`.
 //! - a generic entry `(closure, argc, argv) -> Value`, which checks and
 //!   unboxes its arguments, calls the typed entry and boxes the result. Any
 //!   caller can use it knowing nothing about the function.
@@ -33,7 +35,8 @@
 //!   finds the heap values the function may still need. Each result of a
 //!   call into the runtime and each expression whose value may be on the
 //!   heap is stored in a slot of its own, and stays there until the
-//!   function returns. So a caller keeps the arguments of every call it
+//!   function returns (except a local that never changes, or a field of one,
+//!   that is only read or passed on: the local's own value has a slot). So a caller keeps the arguments of every call it
 //!   makes, and a function needs no slots for its parameters. Nothing is
 //!   collected except at a safe point, so a value needs no slot before the
 //!   next call.
@@ -121,6 +124,9 @@ pub struct Globals {
     /// Kinds that an enum had and lost when it was defined again, by module
     /// and name, with the enum, so that a use of one can say so.
     pub gone: HashMap<(String, String), &'static StructDef>,
+    /// Functions that the text being evaluated defines, by module and name,
+    /// so that a call above the definition is compiled for its types.
+    pub coming: HashMap<(String, String), FnDef>,
 }
 
 impl Globals {
@@ -149,6 +155,31 @@ impl Globals {
                 _ => {}
             }
         }
+    }
+
+    /// Note the functions that `forms` define in `module`, until
+    /// `forget_functions`. One with several definitions is left out: which
+    /// of them a call means is found when it runs.
+    pub fn expect_functions(&mut self, module: &str, forms: &[Expr]) {
+        self.forget_functions(module);
+        let mut several = HashSet::new();
+        for form in forms {
+            let form = match &form.kind {
+                ExprKind::Pub(inner) => inner,
+                _ => form,
+            };
+            let ExprKind::Fn(def) = &form.kind else { continue };
+            let Some(name) = def.name.as_ref().filter(|n| !is_operator(n)) else { continue };
+            let key = (module.to_string(), name.clone());
+            if self.coming.insert(key.clone(), (**def).clone()).is_some() {
+                several.insert(key);
+            }
+        }
+        self.coming.retain(|key, _| !several.contains(key));
+    }
+
+    pub fn forget_functions(&mut self, module: &str) {
+        self.coming.retain(|(m, _), _| m != module);
     }
 
     /// The enum that had `name` as a kind, if the kind went when the enum was defined again and the name has not been defined since.
@@ -501,7 +532,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
     }
 
     fn typed_entry(&self, params: &[Ty], ret: Ty) -> FunctionType<'c> {
-        let mut all: Vec<BasicMetadataTypeEnum> = vec![self.ptr_t.into()];
+        let mut all: Vec<BasicMetadataTypeEnum> = vec![self.ptr_t.into(), self.ptr_t.into()];
         all.extend(params.iter().map(|t| BasicMetadataTypeEnum::from(self.lty(*t))));
         self.typed_result(ret).fn_type(&all, false)
     }
@@ -857,7 +888,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
     fn link(&mut self, name: &str) -> R<()> {
         let info: &'static FrameInfo = Box::leak(Box::new(FrameInfo { name: name.to_string(), module: self.home.clone(), locals: Mutex::new(Vec::new()), again: self.again.take(), kept: self.locals }));
         let record = self.alloca(self.i64t.array_type(6), "frame")?;
-        let head = self.to_ptr(self.bits(self.rt(rt::mira_frames as *const () as usize, &[])?)?)?;
+        let head = self.frames.last().unwrap().function.get_nth_param(1).unwrap().into_pointer_value();
         let prev = self.load_ptr(head)?;
         self.b.build_store(self.word(record, 0)?, prev)?;
         self.b.build_store(self.word(record, 1)?, self.addr(info))?;
@@ -949,7 +980,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let function = self.frame().function;
         let argv = self.array(ptys.len(), "again_args")?;
         for (i, ty) in ptys.iter().enumerate() {
-            let arg = TV { ty: *ty, v: function.get_nth_param(i as u32 + 1).unwrap() };
+            let arg = TV { ty: *ty, v: function.get_nth_param(i as u32 + 2).unwrap() };
             let boxed = self.boxed(arg)?;
             self.root(any(boxed))?;
             self.b.build_store(self.item(argv, i)?, boxed)?;
@@ -1442,7 +1473,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
             self.safepoint(body.pos)?;
         }
         for (i, p) in params.iter().enumerate() {
-            let v = typed.get_nth_param(i as u32 + 1).unwrap();
+            let v = typed.get_nth_param(i as u32 + 2).unwrap();
             self.declare(&p.name, TV { ty: ptys[i], v }, p.mutable)?;
         }
         self.restart_block(ptys, rty)?;
@@ -1476,7 +1507,8 @@ impl<'c, 'g> Codegen<'c, 'g> {
         let instead = self.rt(rt::mira_arity as *const () as usize, &[self.to_int(closure)?, argc, self.to_int(argv)?])?;
         self.b.build_return(Some(&instead))?;
         self.at(ok);
-        let mut args: Vec<BasicMetadataValueEnum> = vec![closure.into()];
+        let head = self.to_ptr(self.bits(self.rt(rt::mira_frames as *const () as usize, &[])?)?)?;
+        let mut args: Vec<BasicMetadataValueEnum> = vec![closure.into(), head.into()];
         for (i, p) in params.iter().enumerate() {
             let v = any(self.load_any(self.item(argv, i)?)?);
             // The position is not known here; the runtime takes the place of the call from the caller's frame.
@@ -2007,8 +2039,42 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 return self.typed_call(home, name, case, stamp, single, args, arg_pos, pos);
             }
         }
+        if generic.is_none_or(|g| g.state().cases.is_empty()) {
+            if let Some(case) = self.coming(home, name, args.len(), pos) {
+                return self.typed_call(home, name, case, case.signature, true, args, arg_pos, pos);
+            }
+        }
         let f = self.read_global(home, name, pos)?;
         Ok(any(self.generic_call(f, args, pos)?))
+    }
+
+    /// The definition of a function that comes further on in the text, for a
+    /// call with `count` arguments. The call checks when it runs that the
+    /// function is as its heading said, as every typed call does.
+    fn coming(&mut self, home: &str, name: &str, count: usize, pos: Pos) -> Option<&'static Case> {
+        let key = (home.to_string(), name.to_string());
+        let def = self.globals.coming.get(&key).filter(|def| home == self.home && def.params.len() == count)?;
+        let heading = def.to_string();
+        // Its types may name a struct that is not defined yet.
+        let (params, ret, signature) = self.signature_of(def, pos).ok().filter(|s| s.2 != 0)?;
+        let global = self.globals.info(home, name).global;
+        Some(Box::leak(Box::new(Case {
+            owner: Box::leak(Box::new(Generic { name: name.to_string(), global, operator: false, state: Mutex::new(GenericState { cases: Vec::new(), stamp: 0 }) })),
+            params,
+            variadic: false,
+            ret,
+            heading,
+            doc: None,
+            cell: global,
+            signature,
+            predicted: (1, signature),
+            source: self.source,
+            replaces: false,
+            names: Vec::new(),
+            defaults: Vec::new(),
+            thunks: Default::default(),
+            written: None,
+        })))
     }
 
     /// Call one case of a global function by its typed entry, if the function
@@ -2023,6 +2089,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         // A copy of the function's code, called directly, which LLVM may inline.
         let copy = if single { self.inline_copy(case) } else { None };
         let sealed = self.sealed_with(case);
+        let head = self.frames.last().and_then(|f| f.record).expect("calls are in a typed entry, which has a record").head;
         let result = self.raise_or(is_fn, rt::mira_not_callable as *const () as usize, &[tag, bits, self.loc(pos)], ret, |cg| {
             let named = cg.to_ptr(bits)?;
             let current = cg.b.build_load(cg.i64t, cg.word(named, 5)?, "stamp")?.into_int_value();
@@ -2049,7 +2116,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                         cg.b.build_conditional_branch(same, fast, slow)?;
                     }
                     cg.at(inline);
-                    let mut copy_args: Vec<BasicMetadataValueEnum> = vec![named.into()];
+                    let mut copy_args: Vec<BasicMetadataValueEnum> = vec![named.into(), head.into()];
                     for (i, arg) in args.iter().enumerate() {
                         copy_args.push(cg.coerce(*arg, case.params[i], &format!("argument {} of `{name}`", i + 1), arg_pos[i])?.into());
                     }
@@ -2076,7 +2143,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 }
                 cg.to_ptr(cg.bits(cg.load_any(cell)?)?)?
             };
-            let mut typed_args: Vec<BasicMetadataValueEnum> = vec![closure.into()];
+            let mut typed_args: Vec<BasicMetadataValueEnum> = vec![closure.into(), head.into()];
             for (i, arg) in args.iter().enumerate() {
                 typed_args.push(cg.coerce(*arg, case.params[i], &format!("argument {} of `{name}`", i + 1), arg_pos[i])?.into());
             }
@@ -2534,7 +2601,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 Err(Diagnostic::new("a slice cannot be assigned to", args[0].pos).hint("a slice is a new array or str; assign to one element, `a[i] = v`, or build the array you want"))
             }
             ExprKind::Index { object, args } => {
-                let whole = self.expr(object)?;
+                let whole = self.borrowed(object)?;
                 let indices = self.exprs(args)?;
                 if self.index_assign(object, whole, args, &indices, v, value_pos, pos)? {
                     return Ok(());
@@ -3036,6 +3103,25 @@ impl<'c, 'g> Codegen<'c, 'g> {
     // Expressions
 
     fn expr(&mut self, e: &Expr) -> R<TV<'c>> {
+        let tv = self.unkept(e)?;
+        // A constant is never freed, and what a block or an `if` gives has its slot already.
+        if !matches!(e.kind, ExprKind::Str(_) | ExprKind::Block(_) | ExprKind::If { .. }) {
+            self.root(tv)?;
+        }
+        Ok(tv)
+    }
+
+    /// An expression whose value is only read, or passed to a call, while the
+    /// code around it runs. If it is a local that never changes, or a field of
+    /// one, it needs no root slot of its own: the local is in scope, what it
+    /// holds has a slot, and a struct's fields never change. So a loop over
+    /// arrays that a struct holds stores nothing on each pass.
+    fn borrowed(&mut self, e: &Expr) -> R<TV<'c>> {
+        if self.path(e).is_some() { self.unkept(e) } else { self.expr(e) }
+    }
+
+    /// An expression, without a root slot for its value.
+    fn unkept(&mut self, e: &Expr) -> R<TV<'c>> {
         let mut tv = self.expression(e)?;
         // A `Node?` that a test has shown is not none is a `Node`, with no need to check again.
         if let Ty::Maybe(def) = tv.ty {
@@ -3044,10 +3130,6 @@ impl<'c, 'g> Codegen<'c, 'g> {
                     tv.ty = Ty::Struct(def);
                 }
             }
-        }
-        // A constant is never freed, and what a block or an `if` gives has its slot already.
-        if !matches!(e.kind, ExprKind::Str(_) | ExprKind::Block(_) | ExprKind::If { .. }) {
-            self.root(tv)?;
         }
         Ok(tv)
     }
@@ -3204,7 +3286,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                     let callee = Box::new(Expr { kind: ExprKind::Name(name.clone()), pos: callee.pos });
                     return self.expr(&Expr { kind: ExprKind::Call { callee, args: all }, pos });
                 }
-                let values = self.exprs(args)?;
+                let values = args.iter().map(|a| self.borrowed(a)).collect::<R<Vec<_>>>()?;
                 if let ExprKind::Name(name) = &callee.kind {
                     if self.lookup(name).is_none() {
                         let home = self.globals.home_of(&self.home, name);
@@ -3223,7 +3305,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                         return Ok(any(self.read_global(&module, name, pos)?));
                     }
                 }
-                let whole = self.expr(object)?;
+                let whole = self.borrowed(object)?;
                 self.field(whole, name, pos)?
             }
             // `x[a..b]`, `x[a..=b]`, `x[a..]`, `x[..b]`: the built-in `slice`.
@@ -3248,7 +3330,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
                 self.call_global(PRELUDE, "slice", &[whole, from, to], &[object.pos, left.pos, right.pos], args[0].pos)?
             }
             ExprKind::Index { object, args } => {
-                let whole = self.expr(object)?;
+                let whole = self.borrowed(object)?;
                 let indices = self.exprs(args)?;
                 if let Some(found) = self.index(whole, args, &indices, pos)? {
                     return Ok(found);
