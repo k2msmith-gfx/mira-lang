@@ -626,8 +626,8 @@ unsafe extern "C" fn builtin_sort(_: *const Closure, argc: u64, argv: *const Val
             ));
         }
         let a = array_arg("sort", argv)?;
-        let values = a.values();
         let held = gc::Temp::new();
+        let values = held.keep_all(a.values());
         let sorted = if argc == 2 {
             let f = function_arg("sort", *argv.add(1))?;
             let mut failed = None;
@@ -635,7 +635,7 @@ unsafe extern "C" fn builtin_sort(_: *const Closure, argc: u64, argv: *const Val
                 if failed.is_some() {
                     return false;
                 }
-                let r = call(f, &[held.keep(x), held.keep(y)]);
+                let r = call(f, &[x, y]);
                 match r.tag {
                     BOOL => r.bits != 0,
                     ERROR => {
@@ -714,8 +714,8 @@ unsafe extern "C" fn builtin_map(_: *const Closure, _: u64, argv: *const Value) 
         let f = function_arg("map", *argv.add(1))?;
         let mut out = Vec::with_capacity(a.len as usize);
         let held = gc::Temp::new();
-        for v in a.values() {
-            let r = held.keep(call(f, &[held.keep(v)]));
+        for v in held.keep_all(a.values()) {
+            let r = held.keep(call(f, &[v]));
             if r.tag == ERROR {
                 return Err(r);
             }
@@ -732,8 +732,8 @@ unsafe extern "C" fn builtin_filter(_: *const Closure, _: u64, argv: *const Valu
         let f = function_arg("filter", *argv.add(1))?;
         let mut out = Vec::new();
         let held = gc::Temp::new();
-        for v in a.values() {
-            let keep = call(f, &[held.keep(v)]);
+        for v in held.keep_all(a.values()) {
+            let keep = call(f, &[v]);
             match keep.tag {
                 ERROR => return Err(keep),
                 BOOL => {
@@ -756,8 +756,7 @@ unsafe extern "C" fn builtin_fold(_: *const Closure, _: u64, argv: *const Value)
         let mut acc = *argv.add(1);
         let held = gc::Temp::new();
         held.keep(acc);
-        for v in a.values() {
-            held.keep(v);
+        for v in held.keep_all(a.values()) {
             acc = held.keep(call(f, &[acc, v]));
             if acc.tag == ERROR {
                 return Err(acc);

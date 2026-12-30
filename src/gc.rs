@@ -301,6 +301,14 @@ impl Temp {
         thread().temps.push(v);
         v
     }
+
+    /// Keep all of `values` from now on. The elements of an array of vectors
+    /// are made when they are read, and nothing else holds them, so they
+    /// need this before the first call and not each before its own.
+    pub fn keep_all(&self, values: Vec<Value>) -> Vec<Value> {
+        thread().temps.extend_from_slice(&values);
+        values
+    }
 }
 
 impl Drop for Temp {

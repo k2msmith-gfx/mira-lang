@@ -2158,6 +2158,18 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn vectors_of_an_array_are_kept_while_a_function_goes_through_them() {
+        // The vectors are packed in the array, so `map` and the others make them, and only they hold them.
+        let src = "fn churn() {\n gc()\n [vec3(9), vec3(9), vec3(9), vec3(9), vec3(9), vec3(9)].len\n}\nlet a = [vec3(1), vec3(2), vec3(3), vec3(4)]\n";
+        let packed = |what: &str| run(&format!("{src}{what}"));
+        assert_eq!(packed("map(a, fn(v) {\n churn()\n str(v.x)\n})"), "[\"1.0\", \"2.0\", \"3.0\", \"4.0\"]");
+        assert_eq!(packed("filter(a, fn(v) {\n churn()\n v.x != 2\n}).len"), "3");
+        assert_eq!(packed("fold(a, 0, fn(t, v) {\n churn()\n t + v.x\n})"), "10.0");
+        assert_eq!(packed("sort(a, fn(v, w) {\n churn()\n v.x > w.x\n})[0].x"), "4.0");
+        assert_eq!(packed("pmap(a, fn(v) {\n churn()\n v.x\n})"), "[1.0, 2.0, 3.0, 4.0]");
+    }
+
+    #[test]
     fn structs_that_refer_to_each_other() {
         let src = "struct Person { name: str, pet: Pet? }\nstruct Pet { name: str, owner: Person? }\nlet d = Pet(\"rex\", Person(\"ann\", none))\nlet q = Person(\"bo\", Pet(\"tib\", none))\n(d.owner.name, q.pet.name, q)";
         assert_eq!(run(src), "(\"ann\", \"tib\", Person(\"bo\", Pet(\"tib\", none)))");

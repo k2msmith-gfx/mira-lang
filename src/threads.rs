@@ -296,7 +296,7 @@ unsafe extern "C" fn builtin_pmap(_: *const Closure, _: u64, argv: *const Value)
         return unusable("pmap", "a function to apply", f);
     }
     let held = gc::Temp::new();
-    let items: Vec<Value> = xs.as_array().values().into_iter().map(|v| held.keep(v)).collect();
+    let items: Vec<Value> = held.keep_all(xs.as_array().values());
     if items.is_empty() {
         return graphics::array_from(*xs.as_array().elem, &[]).unwrap_or_else(|e| e);
     }
