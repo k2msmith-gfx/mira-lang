@@ -822,10 +822,26 @@ impl<'c, 'g> Codegen<'c, 'g> {
         self.b.get_insert_block().unwrap()
     }
 
-    /// Branch on `cond` to two new blocks, and continue in the first. Returns the second.
+    /// Branch to `usual`, or to `rare` for an error or a stop at a safe point.
+    /// LLVM is told which is which. Otherwise it takes both to be as likely, and
+    /// as `rare` calls the runtime, it keeps what the usual path works with in
+    /// memory across every check instead of in registers.
+    fn branch_rarely(&self, fine: IntValue<'c>, usual: BasicBlock<'c>, rare: BasicBlock<'c>) -> R<()> {
+        let branch = self.b.build_conditional_branch(fine, usual, rare)?;
+        let i32t = self.ctx.i32_type();
+        let weights = self.ctx.metadata_node(&[
+            self.ctx.metadata_string("branch_weights").into(),
+            i32t.const_int(1 << 20, false).into(),
+            i32t.const_int(1, false).into(),
+        ]);
+        branch.set_metadata(weights, self.ctx.get_kind_id("prof")).expect("a node, on an instruction");
+        Ok(())
+    }
+
+    /// Branch on `cond` to two new blocks, and continue in the first, the usual one. Returns the second.
     fn split(&self, cond: IntValue<'c>, yes: &str, no: &str) -> R<BasicBlock<'c>> {
         let (yes, no) = (self.block(yes), self.block(no));
-        self.b.build_conditional_branch(cond, yes, no)?;
+        self.branch_rarely(cond, yes, no)?;
         self.at(yes);
         Ok(no)
     }
@@ -1104,7 +1120,7 @@ impl<'c, 'g> Codegen<'c, 'g> {
         normal: impl FnOnce(&Self) -> R<BasicValueEnum<'c>>,
     ) -> R<BasicValueEnum<'c>> {
         let (ok, bad, end) = (self.block("ok"), self.block("raise"), self.block("end"));
-        self.b.build_conditional_branch(fine, ok, bad)?;
+        self.branch_rarely(fine, ok, bad)?;
         self.at(bad);
         let given = self.recover(self.rt(helper, args)?, ty, RETURNED)?;
         let bad_end = self.here();
